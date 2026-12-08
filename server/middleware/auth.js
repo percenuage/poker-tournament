@@ -9,18 +9,24 @@ const __dirname = dirname(__filename);
 // Initialize Firebase Admin if not already initialized
 let firebaseInitialized = false;
 
-if (!admin.apps.length) {
+// Local Mode
+const AUTH_DISABLED = process.env.AUTH_DISABLED === 'true';
+const LOCAL_USER = { uid: 'local-user', email: 'local@localhost', name: 'Local User' };
+
+if (AUTH_DISABLED) {
+  console.warn('⚠️  Local Mode.');
+} else if (!admin.apps.length) {
   try {
     if (process.env.FIREBASE_SERVICE_ACCOUNT) {
       // Service account from environment variable (JSON string)
       try {
         const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
-        
+
         // Validate required fields
         if (!serviceAccount.project_id || !serviceAccount.private_key || !serviceAccount.client_email) {
           throw new Error('Service account JSON is missing required fields (project_id, private_key, client_email)');
         }
-        
+
         admin.initializeApp({
           credential: admin.credential.cert(serviceAccount)
         });
@@ -80,7 +86,7 @@ if (!admin.apps.length) {
 }
 
 // Log initialization status on module load
-if (!firebaseInitialized) {
+if (!firebaseInitialized && !AUTH_DISABLED) {
   console.warn('⚠️  Firebase Admin is NOT initialized. Authentication will fail.');
   console.warn('   Check your server/.env file and ensure FIREBASE_SERVICE_ACCOUNT is set correctly.');
 }
@@ -90,23 +96,27 @@ if (!firebaseInitialized) {
  * Extracts user ID from token and attaches to request
  */
 export async function verifyToken(req, res, next) {
+  if (AUTH_DISABLED) {
+    req.user = { ...LOCAL_USER };
+    return next();
+  }
   try {
     // Check if Firebase Admin is initialized
     if (!firebaseInitialized || !admin.apps.length) {
       console.error('Firebase Admin not initialized. Cannot verify tokens.');
-      return res.status(500).json({ 
-        error: 'Server configuration error. Firebase Admin not initialized.' 
+      return res.status(500).json({
+        error: 'Server configuration error. Firebase Admin not initialized.'
       });
     }
-    
+
     const authHeader = req.headers.authorization;
-    
+
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       return res.status(401).json({ error: 'Unauthorized. No token provided.' });
     }
-    
+
     const token = authHeader.split('Bearer ')[1];
-    
+
     try {
       const decodedToken = await admin.auth().verifyIdToken(token);
       req.user = {
@@ -133,29 +143,29 @@ export async function verifyTournamentOwner(req, res, next) {
   try {
     const { id } = req.params;
     const userId = req.user?.uid;
-    
+
     if (!userId) {
       return res.status(401).json({ error: 'Unauthorized' });
     }
-    
+
     // Get tournament from database
     const pool = req.app.get('db');
     const result = await pool.query(
       'SELECT owner FROM tournaments WHERE id = $1',
       [id]
     );
-    
+
     if (result.rows.length === 0) {
       return res.status(404).json({ error: 'Tournament not found' });
     }
-    
+
     const tournament = result.rows[0];
-    
+
     // Check if user is the owner
     if (tournament.owner !== userId) {
       return res.status(403).json({ error: 'Forbidden. You do not own this tournament.' });
     }
-    
+
     next();
   } catch (error) {
     console.error('Ownership verification error:', error);

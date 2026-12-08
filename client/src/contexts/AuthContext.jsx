@@ -1,12 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { 
-  signInWithPopup, 
+import {
+  signInWithPopup,
   signOut as firebaseSignOut,
   onAuthStateChanged,
   getIdToken
 } from 'firebase/auth';
 import { auth, googleProvider, facebookProvider, appleProvider } from '../config/firebase';
 import { trackLogout } from '../utils/analytics';
+
+// Local Mode
+const AUTH_DISABLED = import.meta.env.VITE_AUTH_DISABLED === 'true';
+const LOCAL_USER = { uid: 'local-user', email: 'local@localhost', displayName: 'Local User', photoURL: null };
+const LOCAL_TOKEN = 'local';
 
 const AuthContext = createContext({});
 
@@ -15,11 +20,12 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [token, setToken] = useState(null);
+  const [user, setUser] = useState(AUTH_DISABLED ? LOCAL_USER : null);
+  const [loading, setLoading] = useState(!AUTH_DISABLED);
+  const [token, setToken] = useState(AUTH_DISABLED ? LOCAL_TOKEN : null);
 
   useEffect(() => {
+    if (AUTH_DISABLED) return;
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setUser(user);
       if (user) {
@@ -76,6 +82,7 @@ export function AuthProvider({ children }) {
   };
 
   const signOut = async () => {
+    if (AUTH_DISABLED) return;
     try {
       await firebaseSignOut(auth);
       setToken(null);
@@ -87,6 +94,7 @@ export function AuthProvider({ children }) {
   };
 
   const refreshToken = async () => {
+    if (AUTH_DISABLED) return LOCAL_TOKEN;
     if (user) {
       try {
         const idToken = await getIdToken(user, true); // Force refresh
