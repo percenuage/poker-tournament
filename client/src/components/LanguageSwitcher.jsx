@@ -24,7 +24,7 @@ export default function LanguageSwitcher({ className = '' }) {
           title={t(`lang.${code}`)}
           className={`px-3 py-2 text-sm font-semibold transition-colors ${
             lang === code
-              ? 'bg-gold-500 text-casino-black'
+              ? 'btn-gold'
               : 'text-gray-400 hover:text-gold-400'
           }`}
         >
