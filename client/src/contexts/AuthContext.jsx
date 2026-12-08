@@ -10,7 +10,7 @@ import { trackLogout } from '../utils/analytics';
 
 // Local Mode
 const AUTH_DISABLED = import.meta.env.VITE_AUTH_DISABLED === 'true';
-const LOCAL_USER = { uid: 'local-user', email: 'local@localhost', displayName: 'Local User', photoURL: null };
+const LOCAL_USER = { uid: 'local-user', email: 'local@localhost', displayName: 'Local', photoURL: 'https://img.magnific.com/photos-premium/homme-lunettes-soleil-joue-au-poker-poker_1000124-306084.jpg?semt=ais_hybrid&w=740&q=80' };
 const LOCAL_TOKEN = 'local';
 
 const AuthContext = createContext({});

@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap');
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -13,7 +14,7 @@
 }
 
 body {
-  font-family: 'Source Sans Pro', system-ui, sans-serif;
+  font-family: 'Inter', system-ui, sans-serif;
   background: var(--dark-gradient);
   background-attachment: fixed;
   min-height: 100vh;
@@ -43,7 +44,7 @@ body {
 
 /* Casino felt texture background */
 .felt-bg {
-  background: 
+  background:
     radial-gradient(ellipse at center, rgba(22, 101, 52, 0.8) 0%, rgba(20, 83, 45, 0.9) 50%, rgba(10, 61, 26, 1) 100%),
     repeating-linear-gradient(
       0deg,
@@ -83,19 +84,19 @@ body {
 
 /* Button base styles */
 .btn {
-  @apply px-4 py-2 rounded-lg font-semibold transition-all duration-200 
+  @apply px-4 py-2 rounded-lg font-semibold transition-all duration-200
          disabled:opacity-50 disabled:cursor-not-allowed
          active:scale-95;
 }
 
 .btn-gold {
-  @apply bg-gradient-to-r from-gold-400 via-gold-500 to-gold-600 
+  @apply bg-gradient-to-r from-gold-400 via-gold-500 to-gold-600
          text-casino-black hover:from-gold-300 hover:via-gold-400 hover:to-gold-500
          shadow-lg shadow-gold-500/25;
 }
 
 .btn-outline {
-  @apply border border-gold-500/50 text-gold-400 
+  @apply border border-gold-500/50 text-gold-400
          hover:bg-gold-500/10 hover:border-gold-400;
 }
 
@@ -128,14 +129,14 @@ body {
 
 /* Timer display */
 .timer-display {
-  font-family: 'JetBrains Mono', monospace;
-  font-variant-numeric: tabular-nums;
+    font-family: 'Inter', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
   letter-spacing: 0.05em;
 }
 
 /* Chip styling */
 .chip {
-  @apply inline-flex items-center justify-center w-10 h-10 rounded-full 
+  @apply inline-flex items-center justify-center w-10 h-10 rounded-full
          font-mono font-bold text-xs border-2 shadow-md;
 }
 
@@ -238,7 +239,7 @@ body {
   .public-display {
     font-size: 1.25rem;
   }
-  
+
   .public-display .timer-display {
     font-size: 12rem;
   }
