@@ -150,32 +150,12 @@ export async function recordKnockout(tournamentId, eliminatorId, eliminatedId, t
   return res.json();
 }
 
-export function formatCurrency(amount) {
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0
-  }).format(amount);
-}
-
-export function formatNumber(num) {
-  return new Intl.NumberFormat('en-US').format(num);
-}
+export { formatCurrency, formatNumber, formatDateTime } from './locale';
 
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
   const secs = seconds % 60;
   return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-}
-
-export function formatDateTime(date) {
-  return new Date(date).toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit'
-  });
 }
 
 export async function exportTournamentSummary(id, token) {

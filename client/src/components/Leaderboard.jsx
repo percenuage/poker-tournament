@@ -1,7 +1,10 @@
 import React from 'react';
 import { formatCurrency } from '../utils/api';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Leaderboard({ leaderboard, tournamentStatus, tournamentType }) {
+  const { t } = useLanguage();
+
   if (!leaderboard || !leaderboard.rankings || leaderboard.rankings.length === 0) {
     return null;
   }
@@ -22,20 +25,20 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
     <div className="card p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-3 sm:mb-4 pb-2 sm:pb-3 border-b border-white/10 gap-2 sm:gap-0">
         <h3 className="font-display text-base sm:text-lg md:text-xl font-bold text-white">
-          Leaderboard
+          {t('leaderboard.title')}
         </h3>
         {isEnded && (
           <div className="text-xs sm:text-sm text-gray-400">
-            Prize Pool: {formatCurrency(prizePool)}
+            {t('leaderboard.prizePoolValue', { amount: formatCurrency(prizePool) })}
             {totalBountiesPaid > 0 && (
               <span className="ml-2 text-amber-400">
-                (Bounties: {formatCurrency(totalBountiesPaid)})
+                ({t('leaderboard.bountiesValue', { amount: formatCurrency(totalBountiesPaid) })})
               </span>
             )}
           </div>
         )}
       </div>
-      
+
       <div className="space-y-2 max-h-96 overflow-y-auto">
         {rankings.map((player) => (
           <div
@@ -60,22 +63,22 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
                     </span>
                     {player.entry_number > 1 && (
                       <span className="text-xs px-1.5 sm:px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded flex-shrink-0">
-                        Re-entry #{player.entry_number}
+                        {t('leaderboard.reentry', { n: player.entry_number })}
                       </span>
                     )}
                     {!player.is_eliminated && (
                       <span className="text-xs px-1.5 sm:px-2 py-0.5 bg-emerald-600/30 text-emerald-400 rounded flex-shrink-0">
-                        Active
+                        {t('leaderboard.active')}
                       </span>
                     )}
                   </div>
                 </div>
               </div>
-              
+
               <div className="flex items-center gap-2 sm:gap-4 flex-shrink-0 w-full sm:w-auto justify-end sm:justify-start">
                 {isPKO && !player.is_eliminated && player.current_bounty > 0 && (
                   <div className="text-right">
-                    <div className="text-xs text-gray-500">Bounty</div>
+                    <div className="text-xs text-gray-500">{t('leaderboard.bounty')}</div>
                     <div className="text-xs sm:text-sm font-bold text-amber-400">
                       {formatCurrency(player.current_bounty)}
                     </div>
@@ -83,7 +86,7 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
                 )}
                 {player.bounty_collected > 0 && (
                   <div className="text-right">
-                    <div className="text-xs text-gray-500">Collected</div>
+                    <div className="text-xs text-gray-500">{t('leaderboard.collected')}</div>
                     <div className="text-xs sm:text-sm font-bold text-emerald-400">
                       +{formatCurrency(player.bounty_collected)}
                     </div>
@@ -92,7 +95,7 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
                 <div className="text-right min-w-[80px] sm:min-w-[100px]">
                   {isEnded ? (
                     <>
-                      <div className="text-xs text-gray-500">Prize</div>
+                      <div className="text-xs text-gray-500">{t('leaderboard.prize')}</div>
                       <div className={`text-xs sm:text-sm font-bold ${
                         player.prize > 0 ? 'text-gold-400' : 'text-gray-500'
                       }`}>
@@ -101,7 +104,7 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
                     </>
                   ) : (
                     <>
-                      <div className="text-xs text-gray-500">Prize</div>
+                      <div className="text-xs text-gray-500">{t('leaderboard.prize')}</div>
                       <div className="text-xs sm:text-sm font-bold text-gray-500">
                         —
                       </div>
@@ -113,11 +116,11 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
           </div>
         ))}
       </div>
-      
+
       {isEnded && rankings.some(p => p.prize > 0) && (
         <div className="mt-3 sm:mt-4 pt-3 sm:pt-4 border-t border-white/10">
           <div className="text-center">
-            <div className="text-xs sm:text-sm text-gray-400 mb-2">Payout Summary</div>
+            <div className="text-xs sm:text-sm text-gray-400 mb-2">{t('leaderboard.payoutSummary')}</div>
             <div className="space-y-1">
               {rankings.filter(p => p.prize > 0).map((player) => (
                 <div key={player.entry_id} className="flex items-center justify-center gap-2 flex-wrap">
@@ -131,7 +134,7 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
               ))}
             </div>
             <div className="text-xs text-gray-500 mt-2 px-2">
-              Prize Pool ({formatCurrency(prizePool)}) - Bounties ({formatCurrency(totalBountiesPaid)})
+              {t('leaderboard.formula', { pool: formatCurrency(prizePool), bounties: formatCurrency(totalBountiesPaid) })}
             </div>
           </div>
         </div>
@@ -139,11 +142,3 @@ export default function Leaderboard({ leaderboard, tournamentStatus, tournamentT
     </div>
   );
 }
-
-
-
-
-
-
-
-

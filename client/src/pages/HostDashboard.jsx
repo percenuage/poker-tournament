@@ -4,6 +4,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { fetchTournaments, deleteTournament, formatCurrency, formatDateTime } from '../utils/api';
 import TournamentForm from '../components/TournamentForm';
 import { trackTournamentCreated } from '../utils/analytics';
+import { useLanguage } from '../contexts/LanguageContext';
+import LanguageSwitcher from '../components/LanguageSwitcher';
 
 const STATUS_COLORS = {
   pending: 'badge-pending',
@@ -12,18 +14,13 @@ const STATUS_COLORS = {
   ended: 'badge-ended'
 };
 
-const TYPE_LABELS = {
-  icm: 'ICM',
-  ko: 'Knockout',
-  mystery_ko: 'Mystery KO'
-};
-
 export default function HostDashboard() {
   const [tournaments, setTournaments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const navigate = useNavigate();
   const { user, token, signOut } = useAuth();
+  const { t } = useLanguage();
 
   useEffect(() => {
     if (token) {
@@ -52,15 +49,15 @@ export default function HostDashboard() {
   const handleDelete = async (id, e) => {
     e.preventDefault();
     e.stopPropagation();
-    
-    if (!confirm('Are you sure you want to delete this tournament?')) return;
-    
+
+    if (!confirm(t('dashboard.confirmDelete'))) return;
+
     try {
       await deleteTournament(id, token);
       setTournaments(prev => prev.filter(t => t.id !== id));
     } catch (err) {
       console.error('Failed to delete tournament:', err);
-      alert(err.message || 'Failed to delete tournament');
+      alert(err.message || t('dashboard.deleteFailed'));
     }
   };
 
@@ -72,17 +69,17 @@ export default function HostDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="font-display text-3xl font-bold gold-text">
-                ♠ Tournament Manager
+                ♠ {t('app.title')}
               </h1>
-              <p className="text-gray-500 mt-1">Host Dashboard</p>
+              <p className="text-gray-500 mt-1">{t('dashboard.subtitle')}</p>
             </div>
             <div className="flex items-center gap-4">
               {user && (
                 <div className="flex items-center gap-3">
                   {user.photoURL && (
-                    <img 
-                      src={user.photoURL} 
-                      alt={user.displayName || 'User'} 
+                    <img
+                      src={user.photoURL}
+                      alt={user.displayName || 'User'}
                       className="w-8 h-8 rounded-full"
                     />
                   )}
@@ -93,13 +90,14 @@ export default function HostDashboard() {
                 onClick={() => setShowForm(true)}
                 className="btn btn-gold"
               >
-                + New Tournament
+                + {t('dashboard.newTournament')}
               </button>
+              <LanguageSwitcher />
               <button
                 onClick={signOut}
                 className="btn btn-outline"
               >
-                Logout
+                {t('dashboard.logout')}
               </button>
             </div>
           </div>
@@ -111,9 +109,9 @@ export default function HostDashboard() {
         {showForm && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <div className="card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
-              <h2 className="font-display text-2xl gold-text mb-6">Create New Tournament</h2>
-              <TournamentForm 
-                onCreated={handleCreated} 
+              <h2 className="font-display text-2xl gold-text mb-6">{t('dashboard.createTitle')}</h2>
+              <TournamentForm
+                onCreated={handleCreated}
                 onCancel={() => setShowForm(false)}
                 token={token}
               />
@@ -129,10 +127,10 @@ export default function HostDashboard() {
         ) : tournaments.length === 0 ? (
           <div className="text-center py-20">
             <div className="text-6xl mb-4">🎰</div>
-            <h2 className="text-2xl font-display text-gray-400 mb-2">No Tournaments Yet</h2>
-            <p className="text-gray-600 mb-6">Create your first tournament to get started</p>
+            <h2 className="text-2xl font-display text-gray-400 mb-2">{t('dashboard.emptyTitle')}</h2>
+            <p className="text-gray-600 mb-6">{t('dashboard.emptyText')}</p>
             <button onClick={() => setShowForm(true)} className="btn btn-gold">
-              Create Tournament
+              {t('dashboard.create')}
             </button>
           </div>
         ) : (
@@ -150,26 +148,26 @@ export default function HostDashboard() {
                         {tournament.name}
                       </h3>
                       <span className={`badge ${STATUS_COLORS[tournament.status]}`}>
-                        {tournament.status}
+                        {t('status.' + tournament.status)}
                       </span>
                     </div>
-                    
+
                     <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-400">
                       <span className="flex items-center gap-1">
                         <span className="text-gold-500">♦</span>
-                        {TYPE_LABELS[tournament.type]}
+                        {t('type.' + tournament.type)}
                       </span>
                       <span className="flex items-center gap-1">
                         <span className="text-gold-500">👥</span>
-                        {tournament.max_players} players
+                        {t('dashboard.players', { count: tournament.max_players })}
                       </span>
                       <span className="flex items-center gap-1">
                         <span className="text-gold-500">💰</span>
-                        {formatCurrency(tournament.entry_price)} buy-in
+                        {t('dashboard.buyIn', { amount: formatCurrency(tournament.entry_price) })}
                       </span>
                       <span className="flex items-center gap-1">
                         <span className="text-gold-500">⏱</span>
-                        {tournament.speed}
+                        {t('speed.' + tournament.speed)}
                       </span>
                       <span className="flex items-center gap-1">
                         <span className="text-gray-600">📅</span>
@@ -177,7 +175,7 @@ export default function HostDashboard() {
                       </span>
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center gap-3">
                     <Link
                       to={`/display/${tournament.id}`}
@@ -185,7 +183,7 @@ export default function HostDashboard() {
                       onClick={(e) => e.stopPropagation()}
                       className="text-gray-500 hover:text-gold-400 transition-colors text-sm"
                     >
-                      Open Display ↗
+                      {t('dashboard.openDisplay')}
                     </Link>
                     <button
                       onClick={(e) => handleDelete(tournament.id, e)}
@@ -206,7 +204,7 @@ export default function HostDashboard() {
       {/* Footer */}
       <footer className="border-t border-white/5 mt-auto">
         <div className="max-w-7xl mx-auto px-6 py-4 text-center text-gray-600 text-sm">
-          Poker Tournament Manager • Use /display/:id for player-facing screen
+          {t('dashboard.footer')}
         </div>
       </footer>
     </div>
