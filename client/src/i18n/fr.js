@@ -182,6 +182,7 @@ export default {
   'display.breakMinutes': 'Pause de {n} minutes',
   'display.levelMinutes': 'Niveaux de {n} minutes',
   'display.ante': 'Ante :',
+  'display.timeRemaining': 'Temps restant',
   'display.startingBounty': 'Bounty de départ : {amount}',
   'display.bounty': 'Bounty : {amount}',
   'display.bountiesPaid': 'Bounties versées : {amount}',

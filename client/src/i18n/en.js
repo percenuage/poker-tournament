@@ -182,6 +182,7 @@ export default {
   'display.breakMinutes': '{n} minute break',
   'display.levelMinutes': '{n} minute levels',
   'display.ante': 'Ante:',
+  'display.timeRemaining': 'Time remaining',
   'display.startingBounty': 'Starting Bounty: {amount}',
   'display.bounty': 'Bounty: {amount}',
   'display.bountiesPaid': 'Bounties Paid: {amount}',

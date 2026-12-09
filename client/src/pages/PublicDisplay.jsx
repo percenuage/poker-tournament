@@ -123,6 +123,14 @@ export default function PublicDisplay() {
   }
 
   const { stats } = tournament;
+
+  // Pause : le terme apparaît dans le bloc des blinds courantes ; le bloc suivant montre le niveau d'après la pause
+  const breakFrequency = tournament.blindStructure?.breakFrequency;
+  const levelsCount = tournament.blindStructure?.levels?.length || 0;
+  const isLive = tournament.status === 'running' || tournament.status === 'paused';
+  const breakNow = !!stats?.isBreak;
+  const breakNext = isLive && !breakNow && !!breakFrequency && tournament.current_level % breakFrequency === 0 && tournament.current_level < levelsCount;
+  const nextBlindShown = breakNow ? stats?.currentBlind : stats?.nextBlind;
   const isRunning = tournament.status === 'running';
   const isPaused = tournament.status === 'paused';
   const isEnded = tournament.status === 'ended';
@@ -145,14 +153,11 @@ export default function PublicDisplay() {
       {/* Header */}
       <header className="border-b border-white/5 bg-casino-black/50 backdrop-blur-sm sticky top-0 z-40">
         <div className="max-w-[1920px] mx-auto px-4 sm:px-6 md:px-8 py-3 md:py-4">
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0">
+          <div className="flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center sm:gap-0">
             <div className="flex-1 min-w-0">
               <h1 className="font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold gold-text truncate">
                 {tournament.name}
               </h1>
-              <p className="text-gray-500 text-sm sm:text-base md:text-lg mt-1 capitalize">
-                {t('type.' + tournament.type)} • {t('display.levelMinutes', { n: stats.levelMinutes })}
-              </p>
             </div>
 
             <div className="flex items-center gap-4 flex-shrink-0">
@@ -173,7 +178,6 @@ export default function PublicDisplay() {
                   </div>
                 )}
               </div>
-              <LanguageSwitcher className="opacity-60 hover:opacity-100 transition-opacity" />
             </div>
           </div>
         </div>
@@ -186,55 +190,75 @@ export default function PublicDisplay() {
           {/* Timer - Most Important */}
           <div className="card p-4 sm:p-6 md:p-8 text-center">
             <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-500 mb-2 sm:mb-3">
-              {stats?.isBreak ? t('display.breakTime') : t('common.level', { n: tournament.current_level })}
+              {t('display.timeRemaining')}
             </div>
             <div className={`timer-display text-6xl sm:text-7xl md:text-9xl lg:text-[12rem] font-bold ${timerColor} mb-2`}>
               {formatTime(localTimeRemaining)}
             </div>
-            <div className="text-gray-500 text-sm sm:text-base">
-              {stats?.isBreak
-                ? t('display.breakMinutes', { n: stats?.breakMinutes })
-                : t('display.levelMinutes', { n: stats?.levelMinutes })}
-            </div>
+            {/*<div className="text-gray-500 text-sm sm:text-base">*/}
+            {/*  {stats?.isBreak*/}
+            {/*    ? t('display.breakMinutes', { n: stats?.breakMinutes })*/}
+            {/*    : t('display.levelMinutes', { n: stats?.levelMinutes })}*/}
+            {/*</div>*/}
           </div>
 
           {/* Current Blinds - High Importance */}
           <div className="card p-4 sm:p-6">
-            <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-500 mb-3 sm:mb-4">{t('common.currentBlinds')}</div>
-            <div className="flex items-baseline gap-2 sm:gap-4 justify-center flex-wrap">
-              <span className="font-mono text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-gold-400">
-                {formatNumber(stats?.currentBlind?.sb || 0)}
-              </span>
-              <span className="text-2xl sm:text-3xl md:text-4xl text-gray-600">/</span>
-              <span className="font-mono text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-gold-300">
-                {formatNumber(stats?.currentBlind?.bb || 0)}
-              </span>
-            </div>
-            {stats?.currentBlind?.ante > 0 && (
-              <div className="mt-3 sm:mt-4 text-center text-lg sm:text-xl md:text-2xl">
-                <span className="text-gray-500">{t('display.ante')} </span>
-                <span className="font-mono text-emerald-400 font-bold">
-                  {formatNumber(stats.currentBlind.ante)}
-                </span>
+            {breakNow ? (
+              <div className="font-display text-4xl sm:text-5xl md:text-6xl font-bold gold-text text-center py-3 sm:py-5">
+                {t('form.breakLabel')}
               </div>
-            )}
-            {stats?.nextBlind && (
-              <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-white/5">
-                <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-600 mb-2">{t('common.nextLevel')}</div>
-                <div className="flex items-baseline gap-2 sm:gap-3 justify-center opacity-70 flex-wrap">
-                  <span className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300">
-                    {formatNumber(stats.nextBlind.sb)}
+            ) : (
+              <>
+                <div className="text-xs text-center sm:text-sm uppercase tracking-widest text-gray-500 mb-3 sm:mb-4">
+                  {t('common.level', { n: tournament.current_level })}
+                </div>
+                <div className="flex items-baseline gap-2 sm:gap-4 justify-center flex-wrap">
+                  <span className="font-mono text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-gold-400">
+                    {formatNumber(stats?.currentBlind?.sb || 0)}
                   </span>
-                  <span className="text-xl sm:text-2xl md:text-3xl text-gray-600">/</span>
-                  <span className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300">
-                    {formatNumber(stats.nextBlind.bb)}
+                  <span className="text-2xl sm:text-3xl md:text-4xl text-gray-600">/</span>
+                  <span className="font-mono text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-gold-300">
+                    {formatNumber(stats?.currentBlind?.bb || 0)}
                   </span>
                 </div>
-                {stats.nextBlind.ante > 0 && (
+                {stats?.currentBlind?.ante > 0 && (
+                  <div className="mt-3 sm:mt-4 text-center text-lg sm:text-xl md:text-2xl">
+                    <span className="text-gray-500">{t('display.ante')} </span>
+                    <span className="font-mono text-emerald-400 font-bold">
+                      {formatNumber(stats.currentBlind.ante)}
+                    </span>
+                  </div>
+                )}
+              </>
+            )}
+            {nextBlindShown && (
+              <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-white/5">
+                <div className="text-xs text-center sm:text-sm uppercase tracking-widest text-gray-600 mb-3 sm:mb-4">
+                  {t('common.nextLevel')}
+                </div>
+                <div className="flex items-baseline gap-2 sm:gap-3 justify-center opacity-70 flex-wrap">
+                  {breakNext ? (
+                    <span  className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300 uppercase tracking-widest">
+                      {t('form.breakLabel')}
+                    </span>
+                  ) : (
+                    <>
+                      <span className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300">
+                        {formatNumber(nextBlindShown.sb)}
+                      </span>
+                      <span className="text-xl sm:text-2xl md:text-3xl text-gray-600">/</span>
+                      <span className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300">
+                        {formatNumber(nextBlindShown.bb)}
+                      </span>
+                    </>
+                  )}
+                </div>
+                {nextBlindShown.ante > 0 && (
                   <div className="mt-2 sm:mt-3 text-center text-base sm:text-lg opacity-70">
                     <span className="text-gray-500">{t('display.ante')} </span>
                     <span className="font-mono text-gray-400 font-bold">
-                      {formatNumber(stats.nextBlind.ante)}
+                      {formatNumber(nextBlindShown.ante)}
                     </span>
                   </div>
                 )}
@@ -310,6 +334,7 @@ export default function PublicDisplay() {
                   const isNext = levelNum === tournament.current_level + 1;
 
                   return (
+                    <React.Fragment key={index}>
                     <div
                       key={index}
                       className={`p-2 sm:p-3 rounded-lg transition-all ${
@@ -356,6 +381,12 @@ export default function PublicDisplay() {
                         )}
                       </div>
                     </div>
+                    {levelNum % tournament.blindStructure.breakFrequency === 0 && levelNum < blindStructure.length && (
+                      <div className="p-2 rounded-lg bg-amber-500/10 border border-dashed border-amber-500/30 text-center text-xs font-semibold tracking-widest text-amber-300">
+                        {t('form.breakLabel')} · {t('form.minutes', { n: tournament.blindStructure.breakMinutes })}
+                      </div>
+                    )}
+                    </React.Fragment>
                   );
                 })}
               </div>
@@ -374,19 +405,6 @@ export default function PublicDisplay() {
         </div>
       </footer>
 
-      {/* Break Overlay */}
-      {stats?.isBreak && isRunning && (
-        <div className="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
-          <div className="text-center animate-float">
-            <div className="text-6xl sm:text-7xl md:text-9xl mb-4 sm:mb-8">☕</div>
-            <h2 className="font-display text-4xl sm:text-5xl md:text-7xl lg:text-9xl gold-text mb-3 sm:mb-4">{t('display.breakOverlay')}</h2>
-            <p className="text-2xl sm:text-3xl md:text-4xl text-gray-400">{t('display.breakMinutes', { n: stats.breakMinutes })}</p>
-            <div className={`timer-display text-6xl sm:text-7xl md:text-9xl font-bold mt-4 sm:mt-8 ${timerColor}`}>
-              {formatTime(localTimeRemaining)}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

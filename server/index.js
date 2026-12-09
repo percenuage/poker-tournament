@@ -558,7 +558,7 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
     let nextBlind = structure.levels[tournament.current_level] || null;
 
     // Check if it's break time
-    const isBreakLevel = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
+    const isBreakLevel = isBreakAtLevel(tournament.current_level, tournament.level_count, tournament.break_every);
     const isBreak = isBreakLevel &&
                      tournament.break_start_time !== null &&
                      tournament.break_completed_level !== tournament.current_level;
@@ -864,7 +864,7 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
 
     // Check if it's break time (break occurs at the START of a break level)
     // A break is active only if we're on a break level AND break_start_time is set AND break hasn't been completed for this level
-    const isBreakLevel = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
+    const isBreakLevel = isBreakAtLevel(tournament.current_level, tournament.level_count, tournament.break_every);
     const isBreak = isBreakLevel &&
                      tournament.break_start_time !== null &&
                      tournament.break_completed_level !== tournament.current_level;
@@ -1233,7 +1233,7 @@ app.patch('/api/tournaments/:id/status', verifyToken, verifyTournamentOwner, asy
       if (current.status === 'paused') {
         // Resume from pause
         // Check if we're resuming during a break or regular level
-        const isBreak = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
+        const isBreak = isBreakAtLevel(current.current_level, current.level_count, current.break_every);
 
         if (isBreak && current.break_start_time) {
           // Resuming during a break - restore break timer
@@ -1278,7 +1278,7 @@ app.patch('/api/tournaments/:id/status', verifyToken, verifyTournamentOwner, asy
     } else if (status === 'paused') {
       // Calculate elapsed time before pause (in seconds)
       // Handle breaks separately from regular levels
-      const isBreak = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
+      const isBreak = isBreakAtLevel(current.current_level, current.level_count, current.break_every);
 
       if (isBreak && current.break_start_time && current.status === 'running') {
         // Pausing during a break - save break elapsed time

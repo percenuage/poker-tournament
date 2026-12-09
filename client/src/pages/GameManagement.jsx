@@ -232,6 +232,14 @@ export default function GameManagement() {
   }
 
   const { stats, entries = [], knockouts = [] } = tournament;
+
+  // Pause : le terme apparaît dans le bloc des blinds courantes ; le bloc suivant montre le niveau d'après la pause
+  const breakFrequency = tournament.blindStructure?.breakFrequency;
+  const levelsCount = tournament.blindStructure?.levels?.length || 0;
+  const isLive = tournament.status === 'running' || tournament.status === 'paused';
+  const breakNow = !!stats?.isBreak;
+  const breakNext = isLive && !breakNow && !!breakFrequency && tournament.current_level % breakFrequency === 0 && tournament.current_level < levelsCount;
+  const nextBlindShown = breakNow ? stats?.currentBlind : stats?.nextBlind;
   const activeEntries = entries.filter(e => !e.is_eliminated);
   const isKO = tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko';
 
@@ -304,12 +312,18 @@ export default function GameManagement() {
                   <div className="text-xs uppercase tracking-wider text-gray-600 mb-2">
                     {t('common.level', { n: tournament.current_level })}
                   </div>
-                  <BlindLevel level={stats?.currentBlind} size="large" />
+                  {breakNow ? (
+                    <div className="font-display text-4xl font-bold gold-text py-4">{t('form.breakLabel')}</div>
+                  ) : (
+                    <BlindLevel level={stats?.currentBlind} size="large" />
+                  )}
 
-                  {stats?.nextBlind && (
+                  {nextBlindShown && (
                     <div className="mt-4 pt-4 border-t border-white/5">
-                      <div className="text-xs uppercase tracking-wider text-gray-600 mb-1">{t('common.nextLevel')}</div>
-                      <BlindLevel level={stats.nextBlind} size="normal" />
+                      <div className="text-xs uppercase tracking-wider text-gray-600 mb-1">
+                        {breakNext ? t('form.breakLabel') : t('common.nextLevel')}
+                      </div>
+                      <BlindLevel level={nextBlindShown} size="normal" />
                     </div>
                   )}
                 </div>
@@ -627,6 +641,7 @@ export default function GameManagement() {
                       const isNext = levelNum === tournament.current_level + 1;
 
                       return (
+                        <React.Fragment key={index}>
                         <div
                           key={index}
                           className={`p-3 rounded-lg transition-all ${
@@ -673,6 +688,12 @@ export default function GameManagement() {
                             )}
                           </div>
                         </div>
+                        {levelNum % tournament.blindStructure.breakFrequency === 0 && levelNum < tournament.blindStructure.levels.length && (
+                          <div className="p-2 rounded-lg bg-amber-500/10 border border-dashed border-amber-500/30 text-center text-xs font-semibold tracking-widest text-amber-300">
+                            {t('form.breakLabel')} · {t('form.minutes', { n: tournament.blindStructure.breakMinutes })}
+                          </div>
+                        )}
+                        </React.Fragment>
                       );
                     })}
                   </div>
