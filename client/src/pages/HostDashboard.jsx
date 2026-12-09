@@ -1,8 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { fetchTournaments, deleteTournament, formatCurrency, formatDateTime } from '../utils/api';
-import TournamentForm from '../components/TournamentForm';
+import { fetchTournaments, deleteTournament, createTournament, formatCurrency, formatDateTime } from '../utils/api';
 import { trackTournamentCreated } from '../utils/analytics';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
@@ -18,6 +17,9 @@ export default function HostDashboard() {
   const [tournaments, setTournaments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState(null);
   const navigate = useNavigate();
   const { user, token, signOut } = useAuth();
   const { t } = useLanguage();
@@ -40,10 +42,22 @@ export default function HostDashboard() {
     }
   };
 
-  const handleCreated = (tournament) => {
-    setShowForm(false);
-    trackTournamentCreated(tournament.id, tournament.name);
-    navigate(`/host/game/${tournament.id}`);
+  // Création rapide : seul le nom est demandé, les autres réglages se font sur la page Gestion
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+    setCreateError(null);
+    try {
+      const tournament = await createTournament({ name: newName.trim() }, token);
+      setShowForm(false);
+      setNewName('');
+      trackTournamentCreated(tournament.id, tournament.name);
+      navigate(`/host/game/${tournament.id}`);
+    } catch (err) {
+      setCreateError(err.message);
+    } finally {
+      setCreating(false);
+    }
   };
 
   const handleDelete = async (id, e) => {
@@ -108,13 +122,35 @@ export default function HostDashboard() {
         {/* Create Tournament Modal */}
         {showForm && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <div className="card max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6">
+            <div className="card max-w-md w-full p-6">
               <h2 className="font-display text-2xl gold-text mb-6">{t('dashboard.createTitle')}</h2>
-              <TournamentForm
-                onCreated={handleCreated}
-                onCancel={() => setShowForm(false)}
-                token={token}
-              />
+              <form onSubmit={handleCreate} className="space-y-6">
+                {createError && (
+                  <div className="p-4 bg-red-900/50 border border-red-500/50 rounded-lg text-red-200">
+                    {createError}
+                  </div>
+                )}
+                <div>
+                  <label className="block text-sm font-medium text-gray-400 mb-2">{t('form.name')}</label>
+                  <input
+                    type="text"
+                    value={newName}
+                    onChange={(e) => setNewName(e.target.value)}
+                    className="input"
+                    placeholder={t('form.namePlaceholder')}
+                    required
+                    autoFocus
+                  />
+                </div>
+                <div className="flex gap-4">
+                  <button type="button" onClick={() => setShowForm(false)} className="btn btn-outline flex-1">
+                    {t('common.cancel')}
+                  </button>
+                  <button type="submit" disabled={creating || !newName.trim()} className="btn btn-gold flex-1">
+                    {creating ? t('form.creating') : t('dashboard.create')}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

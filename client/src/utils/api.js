@@ -55,6 +55,19 @@ export async function createTournament(data, token) {
   return res.json();
 }
 
+export async function updateTournament(id, data, token) {
+  const res = await fetch(`${API_BASE}/tournaments/${id}`, {
+    method: 'PATCH',
+    headers: getAuthHeaders(token),
+    body: JSON.stringify(data)
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(body.error || 'Failed to update tournament');
+  }
+  return res.json();
+}
+
 export async function deleteTournament(id, token) {
   const res = await fetch(`${API_BASE}/tournaments/${id}`, {
     method: 'DELETE',

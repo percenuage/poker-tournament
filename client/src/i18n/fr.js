@@ -175,5 +175,26 @@ export default {
   'display.breakOverlay': 'PAUSE',
   'display.speedFull.turbo': 'Vitesse turbo',
   'display.speedFull.normal': 'Vitesse normale',
-  'display.speedFull.slow': 'Vitesse lente'
+  'display.speedFull.slow': 'Vitesse lente',
+
+  'common.save': 'Enregistrer',
+  'common.close': 'Fermer',
+  'form.saving': 'Enregistrement...',
+
+  'screen.timeLeft': 'Temps restant :',
+  'screen.nextBreakIn': 'Pause dans',
+  'screen.reentries': 'Recaves',
+  'screen.inPlay': '{n} en jeu',
+  'screen.manage': 'Gestion',
+  'screen.tvMode': 'Mode TV',
+  'screen.fullscreen': 'Plein écran',
+  'screen.reentry': 'Recave',
+  'screen.out': 'Sortant',
+  'screen.outHint': 'Sortie d\'un joueur',
+  'screen.reentryTitle': 'Recave',
+  'screen.noReentry': 'Aucun joueur ne peut recaver.',
+  'screen.outTitle': 'Joueur sorti',
+
+  'settings.title': 'Gestion du tournoi',
+  'settings.lockedNotice': 'Les paramètres ne sont modifiables qu\'avant le démarrage du tournoi.'
 };

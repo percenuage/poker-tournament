@@ -887,7 +887,8 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
         breakTimeRemaining: breakTimeRemaining,
         levelMinutes: structure.levelMinutes,
         isBreak,
-        breakMinutes: structure.breakMinutes
+        breakMinutes: structure.breakMinutes,
+        payouts: computeLivePayouts(tournament, totalEntries, totalPrizePool, totalBountiesPaid)
       },
       leaderboard: {
         rankings: leaderboard,
@@ -1236,7 +1237,8 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
         breakTimeRemaining: breakTimeRemaining,
         levelMinutes: structure.levelMinutes,
         isBreak,
-        breakMinutes: structure.breakMinutes
+        breakMinutes: structure.breakMinutes,
+        payouts: computeLivePayouts(tournament, totalEntries, totalPrizePool, totalBountiesPaid)
       },
       leaderboard: {
         rankings: leaderboard,
@@ -1251,23 +1253,77 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
 });
 
 // Create tournament (protected - requires authentication)
+// Live payouts (shown during the tournament, not only at the end)
+function computeLivePayouts(tournament, playerCount, prizePool, bountiesPaid) {
+  if (playerCount === 0) return [];
+  const entryPrice = parseFloat(tournament.entry_price || 0);
+  const payoutPercentage = tournament.icm_payout_percentage || 20;
+  const payoutStructure = tournament.icm_payout_structure || 'standard';
+  const prizeAvailable = Math.max(0, prizePool - bountiesPaid);
+
+  if (tournament.type === 'icm' || tournament.type === 'ko' || tournament.type === 'pko') {
+    return calculateICMPayouts(playerCount, payoutPercentage, payoutStructure, prizeAvailable, entryPrice);
+  }
+  return calculateICMPayouts(playerCount, 10, 'winner_takes_all', prizeAvailable, entryPrice);
+}
+
 app.post('/api/tournaments', verifyToken, async (req, res) => {
   try {
-    const { name, speed, max_players, max_reentries, type, entry_price, starting_blind_depth, blind_increase_rate, bba_start_level, icm_payout_percentage, icm_payout_structure } = req.body;
+    const { name } = req.body;
     const userId = req.user.uid;
 
-    const startingStack = calculateStartingStack(max_players, max_reentries || 0);
-    const blindDepth = starting_blind_depth || 50; // Default to 50BB if not provided
-    const increaseRate = blind_increase_rate || 1.25; // Default to 1.25x if not provided
-    const bbaStart = bba_start_level || 6; // Default to level 6 if not provided
-    const payoutPercentage = icm_payout_percentage || 20; // Default to top 20%
-    const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
+    // Defaults for a new tournament: ICM, 20-min levels, 8 players, 1 re-entry, 20€ buy-in
+    const speed = 'normal';
+    const type = 'icm';
+    const maxPlayers = 8;
+    const maxReentries = 1;
+    const entryPrice = 20;
+    const blindDepth = 50;
+    const increaseRate = 1.25;
+    const bbaStart = 6;
+    const payoutPercentage = 20;
+    const payoutStructure = 'standard';
+
+    const startingStack = calculateStartingStack(maxPlayers, maxReentries);
 
     const result = await pool.query(
       `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, starting_blind_depth, blind_increase_rate, bba_start_level, icm_payout_percentage, icm_payout_structure, owner)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
-      [name, speed, max_players, max_reentries, type, entry_price, startingStack, blindDepth, increaseRate, bbaStart, payoutPercentage, payoutStructure, userId]
+      [name, speed, maxPlayers, maxReentries, type, entryPrice, startingStack, blindDepth, increaseRate, bbaStart, payoutPercentage, payoutStructure, userId]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+// Update tournament settings (protected - owner only, before the tournament starts)
+app.patch('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const current = await pool.query('SELECT status FROM tournaments WHERE id = $1', [id]);
+    if (current.rows.length === 0) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
+    if (current.rows[0].status !== 'pending') {
+      return res.status(400).json({ error: 'Settings can only be changed before the tournament starts' });
+    }
+
+    const { name, speed, max_players, max_reentries, type, entry_price, starting_blind_depth, blind_increase_rate, bba_start_level, icm_payout_percentage, icm_payout_structure } = req.body;
+    const startingStack = calculateStartingStack(max_players, max_reentries || 0);
+
+    const result = await pool.query(
+      `UPDATE tournaments
+       SET name = $1, speed = $2, max_players = $3, max_reentries = $4, type = $5, entry_price = $6,
+           starting_stack = $7, starting_blind_depth = $8, blind_increase_rate = $9, bba_start_level = $10,
+           icm_payout_percentage = $11, icm_payout_structure = $12
+       WHERE id = $13
+       RETURNING *`,
+      [name, speed, max_players, max_reentries, type, entry_price, startingStack, starting_blind_depth, blind_increase_rate, bba_start_level, icm_payout_percentage, icm_payout_structure, id]
     );
 
     res.json(result.rows[0]);

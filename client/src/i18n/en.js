@@ -175,5 +175,26 @@ export default {
   'display.breakOverlay': 'BREAK TIME',
   'display.speedFull.turbo': 'Turbo Speed',
   'display.speedFull.normal': 'Normal Speed',
-  'display.speedFull.slow': 'Slow Speed'
+  'display.speedFull.slow': 'Slow Speed',
+
+  'common.save': 'Save',
+  'common.close': 'Close',
+  'form.saving': 'Saving...',
+
+  'screen.timeLeft': 'Time left:',
+  'screen.nextBreakIn': 'Break in',
+  'screen.reentries': 'Re-entries',
+  'screen.inPlay': '{n} in play',
+  'screen.manage': 'Manage',
+  'screen.tvMode': 'TV Mode',
+  'screen.fullscreen': 'Fullscreen',
+  'screen.reentry': 'Re-entry',
+  'screen.out': 'Out',
+  'screen.outHint': 'Player eliminated',
+  'screen.reentryTitle': 'Re-entry',
+  'screen.noReentry': 'No player can re-enter.',
+  'screen.outTitle': 'Player out',
+
+  'settings.title': 'Tournament settings',
+  'settings.lockedNotice': 'Settings can only be changed before the tournament starts.'
 };

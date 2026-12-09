@@ -4,6 +4,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './components/ProtectedRoute'
 import HostDashboard from './pages/HostDashboard'
 import GameManagement from './pages/GameManagement'
+import TournamentSettings from './pages/TournamentSettings'
 import PublicDisplay from './pages/PublicDisplay'
 import Login from './pages/Login'
 import { initGA, trackPageView } from './utils/analytics'
@@ -53,13 +54,21 @@ function App() {
               </ProtectedRoute>
             } 
           />
-          <Route 
-            path="/host/game/:id" 
+          <Route
+            path="/host/game/:id"
             element={
               <ProtectedRoute>
                 <GameManagement />
               </ProtectedRoute>
-            } 
+            }
+          />
+          <Route
+            path="/host/game/:id/settings"
+            element={
+              <ProtectedRoute>
+                <TournamentSettings />
+              </ProtectedRoute>
+            }
           />
         </Routes>
       </BrowserRouter>

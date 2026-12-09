@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { createTournament, previewTournament, formatNumber, formatCurrency } from '../utils/api';
+import { previewTournament, formatNumber, formatCurrency } from '../utils/api';
 import ChipStack from './ChipStack';
 import BlindLevel from './BlindLevel';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -52,21 +52,29 @@ const ICM_PAYOUT_STRUCTURES = [
   { value: 'winner_takes_all', label: 'form.struct.winner_takes_all', desc: 'form.struct.winner_takes_all.desc' }
 ];
 
-export default function TournamentForm({ onCreated, onCancel, token }) {
+const DEFAULT_SETTINGS = {
+  name: '',
+  speed: 'normal',
+  max_players: 8,
+  max_reentries: 1,
+  type: 'icm',
+  entry_price: 20,
+  starting_blind_depth: 50,
+  blind_increase_rate: 1.25,
+  bba_start_level: 6,
+  icm_payout_percentage: 20,
+  icm_payout_structure: 'standard'
+};
+
+/**
+ * Formulaire des paramètres d'un tournoi.
+ * - initialData : valeurs de départ (défaut si absent)
+ * - onSave(formData) : appelé à la validation
+ * - readOnly : tous les champs sont désactivés (tournoi déjà lancé)
+ */
+export default function TournamentForm({ initialData, onSave, onCancel, readOnly = false }) {
   const { t } = useLanguage();
-  const [formData, setFormData] = useState({
-    name: '',
-    speed: 'normal',
-    max_players: 8,
-    max_reentries: 1,
-    type: 'icm',
-    entry_price: 20,
-    starting_blind_depth: 50,
-    blind_increase_rate: 1.25,
-    bba_start_level: 6,
-    icm_payout_percentage: 20,
-    icm_payout_structure: 'standard'
-  });
+  const [formData, setFormData] = useState(() => ({ ...DEFAULT_SETTINGS, ...initialData }));
 
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -100,8 +108,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     setError(null);
 
     try {
-      const tournament = await createTournament(formData, token);
-      onCreated(tournament);
+      await onSave(formData);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -115,6 +122,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      <fieldset disabled={readOnly} className="space-y-6">
       {error && (
         <div className="p-4 bg-red-900/50 border border-red-500/50 rounded-lg text-red-200">
           {error}
@@ -421,6 +429,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       )}
 
+      </fieldset>
+
       {/* Actions */}
       <div className="flex gap-4 pt-4">
         <button
@@ -428,15 +438,17 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           onClick={onCancel}
           className="btn btn-outline flex-1"
         >
-          {t('common.cancel')}
+          {readOnly ? t('common.close') : t('common.cancel')}
         </button>
-        <button
-          type="submit"
-          disabled={loading || !formData.name}
-          className="btn btn-gold flex-1"
-        >
-          {loading ? t('form.creating') : t('form.submit')}
-        </button>
+        {!readOnly && (
+          <button
+            type="submit"
+            disabled={loading || !formData.name}
+            className="btn btn-gold flex-1"
+          >
+            {loading ? t('form.saving') : t('common.save')}
+          </button>
+        )}
       </div>
     </form>
   );
