@@ -124,7 +124,7 @@ const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
 const BLIND_GROWTH = 1.5;      // chaque niveau : SB x 1,5, arrondie aux valeurs de jetons
 const DEFAULT_BREAK_EVERY = 3; // pause tous les N niveaux (par défaut : après les niveaux 3, 6, 9...)
 const ICM_PAID_PERCENTAGE = 20; // part des joueurs payés en ICM (réglage fixe)
-const BREAK_MINUTES = 10;
+const DEFAULT_BREAK_MINUTES = 10;
 
 // Valeurs saisies pour la structure, avec valeurs par défaut
 function normalizeBlindSettings(body = {}) {
@@ -133,10 +133,12 @@ function normalizeBlindSettings(body = {}) {
   const breakEvery = Math.min(20, Math.max(1, parseInt(body.break_every) || DEFAULT_BREAK_EVERY));
   const minutes = parseInt(body.level_minutes);
   const levelMinutes = LEVEL_MINUTES_OPTIONS.includes(minutes) ? minutes : DEFAULT_LEVEL_MINUTES;
-  return { startSb, levelCount, levelMinutes, breakEvery };
+  const breakMinutesInput = parseInt(body.break_minutes);
+  const breakMinutes = LEVEL_MINUTES_OPTIONS.includes(breakMinutesInput) ? breakMinutesInput : DEFAULT_BREAK_MINUTES;
+  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes };
 }
 
-function generateBlindStructure({ startSb = DEFAULT_START_SB, levelCount = DEFAULT_LEVEL_COUNT, levelMinutes = DEFAULT_LEVEL_MINUTES, breakEvery = DEFAULT_BREAK_EVERY, bbaStartLevel = 6 } = {}) {
+function generateBlindStructure({ startSb = DEFAULT_START_SB, levelCount = DEFAULT_LEVEL_COUNT, levelMinutes = DEFAULT_LEVEL_MINUTES, breakEvery = DEFAULT_BREAK_EVERY, breakMinutes = DEFAULT_BREAK_MINUTES, bbaStartLevel = 6 } = {}) {
   const levels = [];
   const baseUnit = getChipBaseUnit();
   let sb = roundToValidBlind(startSb);
@@ -152,7 +154,7 @@ function generateBlindStructure({ startSb = DEFAULT_START_SB, levelCount = DEFAU
     levels.push({ sb, bb, ante });
   }
 
-  return { levels, levelMinutes, breakFrequency: breakEvery, breakMinutes: BREAK_MINUTES };
+  return { levels, levelMinutes, breakFrequency: breakEvery, breakMinutes };
 }
 
 // Une pause commence en entrant dans un niveau qui suit une tranche de 3 niveaux (jamais après le dernier)
@@ -166,6 +168,7 @@ function buildStructure(tournament) {
     levelCount: tournament.level_count,
     levelMinutes: tournament.level_minutes,
     breakEvery: tournament.break_every,
+    breakMinutes: tournament.break_minutes,
     bbaStartLevel: tournament.bba_start_level
   });
 }
@@ -491,6 +494,13 @@ async function initDB() {
           WHERE table_name = 'tournaments' AND column_name = 'break_every'
         ) THEN
           ALTER TABLE tournaments ADD COLUMN break_every INTEGER NOT NULL DEFAULT 3;
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'break_minutes'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN break_minutes INTEGER NOT NULL DEFAULT 10;
         END IF;
         
         IF NOT EXISTS (
@@ -1239,15 +1249,15 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
     const userId = req.user.uid;
 
     const startingStack = calculateStartingStack(max_players, max_reentries || 0);
-    const { startSb, levelCount, levelMinutes, breakEvery } = normalizeBlindSettings(req.body);
+    const { startSb, levelCount, levelMinutes, breakEvery, breakMinutes } = normalizeBlindSettings(req.body);
     const bbaStart = bba_start_level ?? 6; // Default to level 6; 0 = disabled
     const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
 
     const result = await pool.query(
-      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every)
-       VALUES ($1, 'normal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every, break_minutes)
+       VALUES ($1, 'normal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING *`,
-      [name, max_players, max_reentries, type, entry_price, startingStack, bbaStart, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery]
+      [name, max_players, max_reentries, type, entry_price, startingStack, bbaStart, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery, breakMinutes]
     );
 
     res.json(result.rows[0]);

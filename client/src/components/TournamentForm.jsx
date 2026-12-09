@@ -32,14 +32,15 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
   const [formData, setFormData] = useState({
     name: '',
     max_players: 8,
-    max_reentries: 1,
+    max_reentries: 0,
     type: 'icm',
     entry_price: 20,
     start_sb: 25,
     level_count: 12,
     break_every: 3,
     level_minutes: 20,
-    bba_start_level: 6,
+    break_minutes: 10,
+    bba_start_level: 0,
     icm_payout_structure: 'standard'
   });
 
@@ -59,6 +60,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           level_count: formData.level_count,
           break_every: formData.break_every,
           level_minutes: formData.level_minutes,
+          break_minutes: formData.break_minutes,
           bba_start_level: formData.bba_start_level
         });
         setPreview(data);
@@ -68,7 +70,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     };
 
     fetchPreview();
-  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.bba_start_level]);
+  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.bba_start_level]);
 
   // BBA : du niveau 3 jusqu'à 2/3 du nombre de niveaux (arrondi inférieur), ou désactivé
   const levelCountValue = parseInt(formData.level_count) || 12;
@@ -194,23 +196,113 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       </div>
 
-      {/* Blind structure settings */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      {/* Number inputs row */}
+      <div className="grid grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-400 mb-2">
-            {t('form.startSb')}
+            {t('common.maxPlayers')}
           </label>
           <select
-            value={formData.start_sb}
-            onChange={(e) => updateField('start_sb', parseInt(e.target.value))}
+            value={formData.max_players}
+            onChange={(e) => updateField('max_players', parseInt(e.target.value))}
             className="select"
           >
-            {START_SB_OPTIONS.map(n => (
-              <option key={n} value={n}>{formatNumber(n)}</option>
+            {[3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20].map(n => (
+              <option key={n} value={n}>{t('form.playersOption', { n })}</option>
             ))}
           </select>
         </div>
 
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-2">
+            {t('common.maxReentries')}
+          </label>
+          <select
+            value={formData.max_reentries}
+            onChange={(e) => updateField('max_reentries', parseInt(e.target.value))}
+            className="select"
+          >
+            {[0, 1, 2, 3, 5, 10].map(n => (
+              <option key={n} value={n}>{n === 0 ? t('form.none') : n}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-2">
+            {t('form.entryPrice')}
+          </label>
+          <input
+            type="number"
+            min={0}
+            step={1}
+            value={formData.entry_price}
+            onChange={(e) => updateField('entry_price', e.target.value === '' ? '' : parseFloat(e.target.value))}
+            className="input py-2"
+          />
+        </div>
+      </div>
+
+
+      {/* Starting SB */}
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-2">
+          {t('form.startSb')}
+        </label>
+        <div className="grid grid-cols-5 gap-2">
+          {START_SB_OPTIONS.map(sb => (
+            <button
+              key={sb}
+              type="button"
+              onClick={() => updateField('start_sb', sb)}
+              className={selectedClass(formData.start_sb === sb)}
+            >
+              <div className="font-semibold text-sm font-mono">{formatNumber(sb)}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Level duration */}
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-2">
+          {t('form.levelDuration')}
+        </label>
+        <div className="grid grid-cols-4 gap-2">
+          {LEVEL_MINUTES_OPTIONS.map(minutes => (
+            <button
+              key={minutes}
+              type="button"
+              onClick={() => updateField('level_minutes', minutes)}
+              className={selectedClass(formData.level_minutes === minutes)}
+            >
+              <div className="font-semibold text-sm">{t('form.minutes', { n: minutes })}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Break duration */}
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-2">
+          {t('form.breakDuration')}
+        </label>
+        <div className="grid grid-cols-4 gap-2">
+          {LEVEL_MINUTES_OPTIONS.map(minutes => (
+            <button
+              key={minutes}
+              type="button"
+              onClick={() => updateField('break_minutes', minutes)}
+              className={selectedClass(formData.break_minutes === minutes)}
+            >
+              <div className="font-semibold text-sm">{t('form.minutes', { n: minutes })}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Number of levels, break interval and BBA start level */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
           <label className="block text-sm font-medium text-gray-400 mb-2">
             {t('form.levelCount')}
@@ -238,44 +330,21 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
             className="input py-2"
           />
         </div>
-      </div>
 
-      {/* Level duration */}
-      <div>
-        <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('form.levelDuration')}
-        </label>
-        <div className="grid grid-cols-4 gap-2">
-          {LEVEL_MINUTES_OPTIONS.map(minutes => (
-            <button
-              key={minutes}
-              type="button"
-              onClick={() => updateField('level_minutes', minutes)}
-              className={selectedClass(formData.level_minutes === minutes)}
-            >
-              <div className="font-semibold text-sm">{t('form.minutes', { n: minutes })}</div>
-            </button>
-          ))}
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-2">
+            {t('form.bba')}
+          </label>
+          <select
+            value={formData.bba_start_level}
+            onChange={(e) => updateField('bba_start_level', parseInt(e.target.value))}
+            className="select py-2"
+          >
+            {bbaOptions.map(n => (
+              <option key={n} value={n}>{n === 0 ? t('form.bbaDisabled') : t('common.level', { n })}</option>
+            ))}
+          </select>
         </div>
-      </div>
-
-      {/* BBA Start Level */}
-      <div>
-        <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('form.bba')}
-        </label>
-        <select
-          value={formData.bba_start_level}
-          onChange={(e) => updateField('bba_start_level', parseInt(e.target.value))}
-          className="select"
-        >
-          {bbaOptions.map(n => (
-            <option key={n} value={n}>{n === 0 ? t('form.bbaDisabled') : t('common.level', { n })}</option>
-          ))}
-        </select>
-        <p className="text-xs text-gray-500 mt-1">
-          {t('form.bbaNote')}
-        </p>
       </div>
 
       {/* ICM Distribution Settings - show for ICM, KO, and PKO tournaments */}
@@ -305,54 +374,6 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           </div>
         </>
       )}
-
-      {/* Number inputs row */}
-      <div className="grid grid-cols-3 gap-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-2">
-            {t('common.maxPlayers')}
-          </label>
-          <select
-            value={formData.max_players}
-            onChange={(e) => updateField('max_players', parseInt(e.target.value))}
-            className="select"
-          >
-            {[4, 5, 6, 7, 8, 9, 10, 12, 14, 16, 18, 20].map(n => (
-              <option key={n} value={n}>{t('form.playersOption', { n })}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-2">
-            {t('common.maxReentries')}
-          </label>
-          <select
-            value={formData.max_reentries}
-            onChange={(e) => updateField('max_reentries', parseInt(e.target.value))}
-            className="select"
-          >
-            {[0, 1, 2, 3, 5, 10].map(n => (
-              <option key={n} value={n}>{n === 0 ? t('form.none') : n}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="block text-sm font-medium text-gray-400 mb-2">
-            {t('form.entryPrice')}
-          </label>
-          <select
-            value={formData.entry_price}
-            onChange={(e) => updateField('entry_price', parseFloat(e.target.value))}
-            className="select"
-          >
-            {[5, 10, 15, 20, 25, 30, 40, 50, 75, 100, 150, 200].map(n => (
-              <option key={n} value={n}>{formatCurrency(n)}</option>
-            ))}
-          </select>
-        </div>
-      </div>
 
       {/* Preview Section */}
       {preview && (
@@ -405,7 +426,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </button>
         <button
           type="submit"
-          disabled={loading || !formData.name}
+          disabled={loading || !formData.name || formData.entry_price === ''}
           className="btn btn-gold flex-1"
         >
           {loading ? t('form.creating') : t('form.submit')}
