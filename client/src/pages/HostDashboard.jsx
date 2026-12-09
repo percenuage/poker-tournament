@@ -167,7 +167,7 @@ export default function HostDashboard() {
                       </span>
                       <span className="flex items-center gap-1">
                         <span className="text-gold-500">⏱</span>
-                        {t('speed.' + tournament.speed)}
+                        {t('form.minutes', { n: tournament.level_minutes })}
                       </span>
                       <span className="flex items-center gap-1">
                         <span className="text-gray-600">📅</span>

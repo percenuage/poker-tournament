@@ -1,14 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createTournament, previewTournament, formatNumber, formatCurrency } from '../utils/api';
 import ChipStack from './ChipStack';
-import BlindLevel from './BlindLevel';
 import { useLanguage } from '../contexts/LanguageContext';
-
-const SPEEDS = [
-  { value: 'turbo', label: 'form.speed.turbo', desc: 'form.speed.turbo.desc' },
-  { value: 'normal', label: 'form.speed.normal', desc: 'form.speed.normal.desc' },
-  { value: 'slow', label: 'form.speed.slow', desc: 'form.speed.slow.desc' }
-];
 
 const TYPES = [
   { value: 'icm', label: 'type.icm', desc: 'form.type.icm.desc' },
@@ -17,33 +10,8 @@ const TYPES = [
   { value: 'pko', label: 'type.pko', desc: 'form.type.pko.desc' }
 ];
 
-const BLIND_DEPTHS = [
-  { value: 30, label: 'form.depth.30', desc: '30 BB' },
-  { value: 50, label: 'form.depth.50', desc: '50 BB' },
-  { value: 75, label: 'form.depth.75', desc: '75 BB' },
-  { value: 100, label: 'form.depth.100', desc: '100 BB' },
-  { value: 150, label: 'form.depth.150', desc: '150 BB' }
-];
-
-const BLIND_INCREASES = [
-  { value: 1.15, label: 'form.inc.veryslow', desc: '1.15x' },
-  { value: 1.2, label: 'form.inc.slow', desc: '1.2x' },
-  { value: 1.25, label: 'form.inc.standard', desc: '1.25x' },
-  { value: 1.3, label: 'form.inc.fast', desc: '1.3x' },
-  { value: 1.4, label: 'form.inc.veryfast', desc: '1.4x' },
-  { value: 1.5, label: 'form.inc.turbo', desc: '1.5x' },
-  { value: 1.75, label: 'form.inc.hyper', desc: '1.75x' },
-  { value: 2.0, label: 'form.inc.ultra', desc: '2.0x' }
-];
-
-const ICM_PAYOUT_PERCENTAGES = [
-  { value: 10 },
-  { value: 15 },
-  { value: 20 },
-  { value: 25 },
-  { value: 30 },
-  { value: 50 }
-];
+const START_SB_OPTIONS = [5, 10, 25, 50, 100];
+const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
 
 const ICM_PAYOUT_STRUCTURES = [
   { value: 'standard', label: 'form.struct.standard', desc: 'form.struct.standard.desc' },
@@ -52,19 +20,26 @@ const ICM_PAYOUT_STRUCTURES = [
   { value: 'winner_takes_all', label: 'form.struct.winner_takes_all', desc: 'form.struct.winner_takes_all.desc' }
 ];
 
+const selectedClass = (selected) => `
+  p-3 rounded-lg border text-center transition-all
+  ${selected
+    ? 'border-gold-500 bg-gold-500/10 text-gold-400'
+    : 'border-white/10 hover:border-white/30 text-gray-300'}
+`;
+
 export default function TournamentForm({ onCreated, onCancel, token }) {
   const { t } = useLanguage();
   const [formData, setFormData] = useState({
     name: '',
-    speed: 'normal',
     max_players: 8,
     max_reentries: 1,
     type: 'icm',
     entry_price: 20,
-    starting_blind_depth: 50,
-    blind_increase_rate: 1.25,
+    start_sb: 25,
+    level_count: 12,
+    break_every: 3,
+    level_minutes: 20,
     bba_start_level: 6,
-    icm_payout_percentage: 20,
     icm_payout_structure: 'standard'
   });
 
@@ -77,12 +52,13 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     const fetchPreview = async () => {
       try {
         const data = await previewTournament({
-          speed: formData.speed,
           max_players: formData.max_players,
           max_reentries: formData.max_reentries,
           entry_price: formData.entry_price,
-          starting_blind_depth: formData.starting_blind_depth,
-          blind_increase_rate: formData.blind_increase_rate,
+          start_sb: formData.start_sb,
+          level_count: formData.level_count,
+          break_every: formData.break_every,
+          level_minutes: formData.level_minutes,
           bba_start_level: formData.bba_start_level
         });
         setPreview(data);
@@ -92,7 +68,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     };
 
     fetchPreview();
-  }, [formData.speed, formData.max_players, formData.max_reentries, formData.entry_price, formData.starting_blind_depth, formData.blind_increase_rate, formData.bba_start_level]);
+  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.bba_start_level]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -111,6 +87,50 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
 
   const updateField = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }));
+  };
+
+  // Tableau des blinds : une ligne pour chaque niveau, et une ligne de pause après les niveaux 3, 6, 9...
+  const renderBlindTable = () => {
+    const levels = preview.blindLevels;
+    const rows = [];
+    levels.forEach((level, i) => {
+      const levelNumber = i + 1;
+      rows.push(
+        <tr key={`level-${levelNumber}`} className="border-t border-white/5">
+          <td className="py-2 px-3 text-gray-500">{levelNumber}</td>
+          <td className="py-2 px-3 text-gold-400">{formatNumber(level.sb)}</td>
+          <td className="py-2 px-3 text-gold-300">{formatNumber(level.bb)}</td>
+          <td className="py-2 px-3 text-emerald-400">{level.ante > 0 ? formatNumber(level.ante) : '—'}</td>
+          <td className="py-2 px-3 text-white">{t('form.minutes', { n: preview.levelMinutes })}</td>
+        </tr>
+      );
+      if (levelNumber % preview.breakFrequency === 0 && levelNumber < levels.length) {
+        rows.push(
+          <tr key={`break-${levelNumber}`} className="bg-amber-500/10 text-amber-300">
+            <td className="py-1 px-3">-</td>
+            <td colSpan={3} className="py-1 px-3 text-center text-xs font-semibold tracking-widest">
+              {t('form.breakLabel')}
+            </td>
+            <td className="py-1 px-3">{t('form.minutes', { n: preview.breakMinutes })}</td>
+          </tr>
+        );
+      }
+    });
+
+    return (
+      <table className="w-full text-sm font-mono">
+        <thead>
+          <tr className="text-gray-500 text-xs uppercase tracking-wider">
+            <th className="py-2 px-3 text-left">#</th>
+            <th className="py-2 px-3 text-left">SB</th>
+            <th className="py-2 px-3 text-left">BB</th>
+            <th className="py-2 px-3 text-left">Ante</th>
+            <th className="py-2 px-3 text-left">{t('form.duration')}</th>
+          </tr>
+        </thead>
+        <tbody>{rows}</tbody>
+      </table>
+    );
   };
 
   return (
@@ -134,31 +154,6 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           placeholder={t('form.namePlaceholder')}
           required
         />
-      </div>
-
-      {/* Speed Selection */}
-      <div>
-        <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('common.speed')}
-        </label>
-        <div className="grid grid-cols-3 gap-3">
-          {SPEEDS.map(speed => (
-            <button
-              key={speed.value}
-              type="button"
-              onClick={() => updateField('speed', speed.value)}
-              className={`
-                p-4 rounded-lg border text-center transition-all
-                ${formData.speed === speed.value
-                ? 'border-gold-500 bg-gold-500/10 text-gold-400'
-                : 'border-white/10 hover:border-white/30 text-gray-300'}
-              `}
-            >
-              <div className="font-semibold">{t(speed.label)}</div>
-              <div className="text-xs text-gray-500 mt-1">{t(speed.desc)}</div>
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Type Selection */}
@@ -186,51 +181,66 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       </div>
 
-      {/* Starting Blind Depth Selection */}
-      <div>
-        <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('form.depth')}
-        </label>
-        <div className="grid grid-cols-5 gap-2">
-          {BLIND_DEPTHS.map(depth => (
-            <button
-              key={depth.value}
-              type="button"
-              onClick={() => updateField('starting_blind_depth', depth.value)}
-              className={`
-                p-3 rounded-lg border text-center transition-all
-                ${formData.starting_blind_depth === depth.value
-                ? 'border-gold-500 bg-gold-500/10 text-gold-400'
-                : 'border-white/10 hover:border-white/30 text-gray-300'}
-              `}
-            >
-              <div className="font-semibold text-sm">{t(depth.label)}</div>
-              <div className="text-xs text-gray-500 mt-1">{depth.desc}</div>
-            </button>
-          ))}
+      {/* Blind structure settings */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-2">
+            {t('form.startSb')}
+          </label>
+          <select
+            value={formData.start_sb}
+            onChange={(e) => updateField('start_sb', parseInt(e.target.value))}
+            className="select"
+          >
+            {START_SB_OPTIONS.map(n => (
+              <option key={n} value={n}>{formatNumber(n)}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-2">
+            {t('form.levelCount')}
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={50}
+            value={formData.level_count}
+            onChange={(e) => updateField('level_count', e.target.value === '' ? '' : parseInt(e.target.value))}
+            className="input py-2"
+          />
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-400 mb-2">
+            {t('form.breakEvery')}
+          </label>
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={formData.break_every}
+            onChange={(e) => updateField('break_every', e.target.value === '' ? '' : parseInt(e.target.value))}
+            className="input py-2"
+          />
         </div>
       </div>
 
-      {/* Blind Increase Rate Selection */}
+      {/* Level duration */}
       <div>
         <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('form.increase')}
+          {t('form.levelDuration')}
         </label>
         <div className="grid grid-cols-4 gap-2">
-          {BLIND_INCREASES.map(increase => (
+          {LEVEL_MINUTES_OPTIONS.map(minutes => (
             <button
-              key={increase.value}
+              key={minutes}
               type="button"
-              onClick={() => updateField('blind_increase_rate', increase.value)}
-              className={`
-                p-3 rounded-lg border text-center transition-all
-                ${formData.blind_increase_rate === increase.value
-                ? 'border-gold-500 bg-gold-500/10 text-gold-400'
-                : 'border-white/10 hover:border-white/30 text-gray-300'}
-              `}
+              onClick={() => updateField('level_minutes', minutes)}
+              className={selectedClass(formData.level_minutes === minutes)}
             >
-              <div className="font-semibold text-sm">{t(increase.label)}</div>
-              <div className="text-xs text-gray-500 mt-1">{increase.desc}</div>
+              <div className="font-semibold text-sm">{t('form.minutes', { n: minutes })}</div>
             </button>
           ))}
         </div>
@@ -258,39 +268,6 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
       {/* ICM Distribution Settings - show for ICM, KO, and PKO tournaments */}
       {(formData.type === 'icm' || formData.type === 'ko' || formData.type === 'pko') && (
         <>
-          {/* ICM Payout Percentage */}
-          <div>
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              {t('form.payoutPct')}
-            </label>
-            <div className="grid grid-cols-3 gap-2">
-              {ICM_PAYOUT_PERCENTAGES.map(option => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => updateField('icm_payout_percentage', option.value)}
-                  className={`
-                    p-3 rounded-lg border text-center transition-all
-                    ${formData.icm_payout_percentage === option.value
-                    ? 'border-gold-500 bg-gold-500/10 text-gold-400'
-                    : 'border-white/10 hover:border-white/30 text-gray-300'}
-                  `}
-                >
-                  <div className="font-semibold text-sm">{t('form.payoutPct.label', { pct: option.value })}</div>
-                  <div className="text-xs text-gray-500 mt-1">{t('form.payoutPct.desc', { pct: option.value })}</div>
-                </button>
-              ))}
-            </div>
-            <p className="text-xs text-gray-500 mt-1">
-              {t('form.payoutPctNote')}
-              {(formData.type === 'ko' || formData.type === 'pko') && (
-                <span className="block mt-1 text-amber-400">
-                  {t('form.koNote')}
-                </span>
-              )}
-            </p>
-          </div>
-
           {/* ICM Payout Structure */}
           <div>
             <label className="block text-sm font-medium text-gray-400 mb-2">
@@ -302,12 +279,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
                   key={option.value}
                   type="button"
                   onClick={() => updateField('icm_payout_structure', option.value)}
-                  className={`
-                    p-3 rounded-lg border text-center transition-all
-                    ${formData.icm_payout_structure === option.value
-                    ? 'border-gold-500 bg-gold-500/10 text-gold-400'
-                    : 'border-white/10 hover:border-white/30 text-gray-300'}
-                  `}
+                  className={selectedClass(formData.icm_payout_structure === option.value)}
                 >
                   <div className="font-semibold text-sm">{t(option.label)}</div>
                   <div className="text-xs text-gray-500 mt-1">{t(option.desc)}</div>
@@ -399,23 +371,11 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
             <ChipStack distribution={preview.chipDistribution} />
           </div>
 
-          {/* Blind levels */}
+          {/* Blind structure */}
           <div>
             <div className="text-gray-500 text-xs uppercase tracking-wider mb-2">{t('common.blindStructure')}</div>
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
-              {preview.blindLevels.map((level, i) => (
-                <div key={i} className="p-2 bg-casino-gray/50 rounded text-center">
-                  <div className="text-xs text-gray-500">{t('common.level', { n: i + 1 })}</div>
-                  <div className="font-mono text-sm">
-                    <span className="text-gold-400">{level.sb}</span>
-                    <span className="text-gray-600">/</span>
-                    <span className="text-gold-300">{level.bb}</span>
-                  </div>
-                  {level.ante > 0 && (
-                    <div className="text-xs text-emerald-500">A: {level.ante}</div>
-                  )}
-                </div>
-              ))}
+            <div className="rounded-lg border border-white/5 overflow-hidden max-h-96 overflow-y-auto">
+              {renderBlindTable()}
             </div>
           </div>
         </div>

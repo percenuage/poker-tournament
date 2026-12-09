@@ -151,7 +151,7 @@ export default function PublicDisplay() {
                 {tournament.name}
               </h1>
               <p className="text-gray-500 text-sm sm:text-base md:text-lg mt-1 capitalize">
-                {t('type.' + tournament.type)} • {t('display.speedFull.' + tournament.speed)}
+                {t('type.' + tournament.type)} • {t('display.levelMinutes', { n: stats.levelMinutes })}
               </p>
             </div>
 

@@ -586,8 +586,8 @@ export default function GameManagement() {
                   <dd className="text-white capitalize">{t('type.' + tournament.type)}</dd>
                 </div>
                 <div className="flex justify-between">
-                  <dt className="text-gray-500">{t('common.speed')}</dt>
-                  <dd className="text-white capitalize">{t('speed.' + tournament.speed)}</dd>
+                  <dt className="text-gray-500">{t('form.levelDuration')}</dt>
+                  <dd className="text-white">{t('form.minutes', { n: tournament.level_minutes })}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-gray-500">{t('common.buyIn')}</dt>

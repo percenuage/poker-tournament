@@ -28,25 +28,6 @@ app.set('db', pool);
 // Import chip set configuration (also exported from chipDistribution.js)
 import { CHIP_SET } from './utils/chipDistribution.js';
 
-// Speed configurations (timing only, blinds are generated dynamically)
-const SPEED_CONFIG = {
-  turbo: {
-    levelMinutes: 10,
-    breakFrequency: 6, // break every 6 levels
-    breakMinutes: 10
-  },
-  normal: {
-    levelMinutes: 20,
-    breakFrequency: 4,
-    breakMinutes: 15
-  },
-  slow: {
-    levelMinutes: 30,
-    breakFrequency: 3,
-    breakMinutes: 20
-  }
-};
-
 // Get available chip denominations sorted in descending order
 function getAvailableDenominations() {
   return Object.keys(CHIP_SET)
@@ -135,77 +116,58 @@ function floorTo2SignificantDigits(value) {
   return Math.floor(result);
 }
 
-// Generate blind structure dynamically based on starting stack, speed, starting blind depth, blind increase rate, and BBA start level
-function generateBlindStructure(startingStack, speed, startingBlindDepth = 50, blindIncreaseRate = 1.25, bbaStartLevel = 6) {
-  const config = SPEED_CONFIG[speed] || SPEED_CONFIG.normal;
+// Structure des blinds : règles fixes. Seuls la SB de départ, le nombre de niveaux et la durée sont réglables.
+const DEFAULT_START_SB = 25;
+const DEFAULT_LEVEL_COUNT = 12;
+const DEFAULT_LEVEL_MINUTES = 20;
+const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
+const BLIND_GROWTH = 1.5;      // chaque niveau : SB x 1,5, arrondie aux valeurs de jetons
+const DEFAULT_BREAK_EVERY = 3; // pause tous les N niveaux (par défaut : après les niveaux 3, 6, 9...)
+const ICM_PAID_PERCENTAGE = 20; // part des joueurs payés en ICM (réglage fixe)
+const BREAK_MINUTES = 10;
 
+// Valeurs saisies pour la structure, avec valeurs par défaut
+function normalizeBlindSettings(body = {}) {
+  const startSb = parseInt(body.start_sb) || DEFAULT_START_SB;
+  const levelCount = Math.min(50, Math.max(1, parseInt(body.level_count) || DEFAULT_LEVEL_COUNT));
+  const breakEvery = Math.min(20, Math.max(1, parseInt(body.break_every) || DEFAULT_BREAK_EVERY));
+  const minutes = parseInt(body.level_minutes);
+  const levelMinutes = LEVEL_MINUTES_OPTIONS.includes(minutes) ? minutes : DEFAULT_LEVEL_MINUTES;
+  return { startSb, levelCount, levelMinutes, breakEvery };
+}
+
+function generateBlindStructure({ startSb = DEFAULT_START_SB, levelCount = DEFAULT_LEVEL_COUNT, levelMinutes = DEFAULT_LEVEL_MINUTES, breakEvery = DEFAULT_BREAK_EVERY, bbaStartLevel = 6 } = {}) {
   const levels = [];
-
-  // Calculate initial big blind based on starting blind depth
-  let currentBB = Math.floor(startingStack / startingBlindDepth);
-
-  // Use provided blind increase rate, or fall back to speed-based defaults if not provided
-  let increaseRate = parseFloat(blindIncreaseRate);
-  if (isNaN(increaseRate) || increaseRate <= 1) {
-    // Fallback to speed-based progression if invalid
-    const progressionFactors = {
-      turbo: 1.4,
-      normal: 1.25,
-      slow: 1.2
-    };
-    increaseRate = progressionFactors[speed] || progressionFactors.normal;
-  }
-
-  // Generate levels until we reach very high blinds (2x starting stack)
-  // This ensures the tournament has enough levels for proper play, even in deep stack scenarios
-  // No level cap - continue until BB reaches 2x starting stack
-  const maxBlind = startingStack * 2;
-  let level = 0;
-  let previousBB = 0;
   const baseUnit = getChipBaseUnit();
+  let sb = roundToValidBlind(startSb);
 
-  while (currentBB < maxBlind) {
-    // Round BB to a valid value based on available chip denominations
-    currentBB = roundToValidBlind(currentBB);
-
-    // Ensure blind always increases by at least one base unit
-    // If the rounded value is the same as previous, increment by base unit
-    if (level > 0 && currentBB <= previousBB) {
-      // Find the next multiple of base unit that's greater than previousBB
-      const nextMultiple = Math.floor(previousBB / baseUnit) * baseUnit + baseUnit;
-      currentBB = nextMultiple;
+  for (let level = 1; level <= levelCount; level++) {
+    if (level > 1) {
+      const grown = roundToValidBlind(sb * BLIND_GROWTH);
+      sb = grown > sb ? grown : sb + baseUnit; // toujours strictement croissant
     }
-
-    // Small blind is half of big blind, also rounded to valid chip values
-    const sb = roundToValidBlind(currentBB / 2);
-
-    // Add BBA (Big Blind Ante) starting from specified level
-    let ante = 0;
-    const levelNumber = level + 1; // Level numbers are 1-indexed
-    if (levelNumber >= bbaStartLevel) {
-      // Ante equals the big blind
-      ante = currentBB;
-    }
-
-    levels.push({
-      sb: sb,
-      bb: currentBB,
-      ante: ante
-    });
-
-    // Store current BB before calculating next
-    previousBB = currentBB;
-
-    // Calculate next BB: PreviousBB * IncreaseRate
-    currentBB = currentBB * increaseRate;
-
-    level++;
+    const bb = sb * 2;
+    // BBA : l'ante est égale à la big blind à partir du niveau choisi
+    const ante = level >= bbaStartLevel ? bb : 0;
+    levels.push({ sb, bb, ante });
   }
 
-  return {
-    ...config,
-    levels
-  };
+  return { levels, levelMinutes, breakFrequency: breakEvery, breakMinutes: BREAK_MINUTES };
+}
+
+// Une pause commence en entrant dans un niveau qui suit une tranche de 3 niveaux (jamais après le dernier)
+function isBreakAtLevel(level, levelCount, breakEvery) {
+  return level > 1 && level <= levelCount && (level - 1) % breakEvery === 0;
+}
+
+function buildStructure(tournament) {
+  return generateBlindStructure({
+    startSb: tournament.start_sb,
+    levelCount: tournament.level_count,
+    levelMinutes: tournament.level_minutes,
+    breakEvery: tournament.break_every,
+    bbaStartLevel: tournament.bba_start_level
+  });
 }
 
 // Calculate maximum achievable starting stack based on chip availability
@@ -502,6 +464,34 @@ async function initDB() {
         ) THEN
           ALTER TABLE tournaments ADD COLUMN bba_start_level INTEGER NOT NULL DEFAULT 6;
         END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'start_sb'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN start_sb INTEGER NOT NULL DEFAULT 25;
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'level_count'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN level_count INTEGER NOT NULL DEFAULT 15;
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'level_minutes'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN level_minutes INTEGER NOT NULL DEFAULT 20;
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'break_every'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN break_every INTEGER NOT NULL DEFAULT 3;
+        END IF;
         
         IF NOT EXISTS (
           SELECT 1 FROM information_schema.columns 
@@ -635,16 +625,12 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
       : tournament.starting_stack;
 
     // Get blind structure (generated dynamically based on starting stack, blind depth, increase rate, and BBA start level)
-    const startingBlindDepth = tournament.starting_blind_depth || 50;
-    const blindIncreaseRate = tournament.blind_increase_rate || 1.25;
-    const bbaStartLevel = tournament.bba_start_level || 6;
-    const structure = generateBlindStructure(tournament.starting_stack, tournament.speed, startingBlindDepth, blindIncreaseRate, bbaStartLevel);
-    let currentBlind = structure.levels[tournament.current_level - 1] || structure.levels[0];
+    const structure = buildStructure(tournament);
+    let currentBlind = structure.levels[Math.min(tournament.current_level, structure.levels.length) - 1];
     let nextBlind = structure.levels[tournament.current_level] || null;
 
     // Check if it's break time
-    const isBreakLevel = tournament.current_level > 0 &&
-                         tournament.current_level % structure.breakFrequency === 0;
+    const isBreakLevel = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
     const isBreak = isBreakLevel &&
                      tournament.break_start_time !== null &&
                      tournament.break_completed_level !== tournament.current_level;
@@ -774,7 +760,7 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
           if (updatedResult.rows.length > 0) {
             tournament = updatedResult.rows[0];
             timeRemaining = structure.levelMinutes * 60;
-            currentBlind = structure.levels[tournament.current_level - 1] || structure.levels[0];
+            currentBlind = structure.levels[Math.min(tournament.current_level, structure.levels.length) - 1];
             nextBlind = structure.levels[tournament.current_level] || null;
           }
         }
@@ -820,7 +806,7 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
 
     let icmPayouts = [];
     if (tournament.status === 'ended') {
-      const payoutPercentage = tournament.icm_payout_percentage || 20;
+      const payoutPercentage = ICM_PAID_PERCENTAGE;
       const payoutStructure = tournament.icm_payout_structure || 'standard';
       const totalPlayers = entries.length;
       const entryPrice = parseFloat(tournament.entry_price || 0);
@@ -945,17 +931,13 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
       : tournament.starting_stack;
 
     // Get blind structure (generated dynamically based on starting stack, blind depth, increase rate, and BBA start level)
-    const startingBlindDepth = tournament.starting_blind_depth || 50; // Default to 50BB for existing tournaments
-    const blindIncreaseRate = tournament.blind_increase_rate || 1.25; // Default to 1.25x for existing tournaments
-    const bbaStartLevel = tournament.bba_start_level || 6; // Default to level 6 for existing tournaments
-    const structure = generateBlindStructure(tournament.starting_stack, tournament.speed, startingBlindDepth, blindIncreaseRate, bbaStartLevel);
-    let currentBlind = structure.levels[tournament.current_level - 1] || structure.levels[0];
+    const structure = buildStructure(tournament);
+    let currentBlind = structure.levels[Math.min(tournament.current_level, structure.levels.length) - 1];
     let nextBlind = structure.levels[tournament.current_level] || null;
 
     // Check if it's break time (break occurs at the START of a break level)
     // A break is active only if we're on a break level AND break_start_time is set AND break hasn't been completed for this level
-    const isBreakLevel = tournament.current_level > 0 &&
-                         tournament.current_level % structure.breakFrequency === 0;
+    const isBreakLevel = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
     const isBreak = isBreakLevel &&
                      tournament.break_start_time !== null &&
                      tournament.break_completed_level !== tournament.current_level;
@@ -1108,7 +1090,7 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
             // Recalculate time remaining for new level
             timeRemaining = structure.levelMinutes * 60;
             // Recalculate current and next blinds for the new level
-            currentBlind = structure.levels[tournament.current_level - 1] || structure.levels[0];
+            currentBlind = structure.levels[Math.min(tournament.current_level, structure.levels.length) - 1];
             nextBlind = structure.levels[tournament.current_level] || null;
           }
         }
@@ -1160,7 +1142,7 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
     // Calculate ICM payouts if tournament is ended
     let icmPayouts = [];
     if (tournament.status === 'ended') {
-      const payoutPercentage = tournament.icm_payout_percentage || 20;
+      const payoutPercentage = ICM_PAID_PERCENTAGE;
       const payoutStructure = tournament.icm_payout_structure || 'standard';
       const totalPlayers = entries.length;
 
@@ -1253,21 +1235,19 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
 // Create tournament (protected - requires authentication)
 app.post('/api/tournaments', verifyToken, async (req, res) => {
   try {
-    const { name, speed, max_players, max_reentries, type, entry_price, starting_blind_depth, blind_increase_rate, bba_start_level, icm_payout_percentage, icm_payout_structure } = req.body;
+    const { name, max_players, max_reentries, type, entry_price, bba_start_level, icm_payout_structure } = req.body;
     const userId = req.user.uid;
 
     const startingStack = calculateStartingStack(max_players, max_reentries || 0);
-    const blindDepth = starting_blind_depth || 50; // Default to 50BB if not provided
-    const increaseRate = blind_increase_rate || 1.25; // Default to 1.25x if not provided
+    const { startSb, levelCount, levelMinutes, breakEvery } = normalizeBlindSettings(req.body);
     const bbaStart = bba_start_level || 6; // Default to level 6 if not provided
-    const payoutPercentage = icm_payout_percentage || 20; // Default to top 20%
     const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
 
     const result = await pool.query(
-      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, starting_blind_depth, blind_increase_rate, bba_start_level, icm_payout_percentage, icm_payout_structure, owner)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every)
+       VALUES ($1, 'normal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING *`,
-      [name, speed, max_players, max_reentries, type, entry_price, startingStack, blindDepth, increaseRate, bbaStart, payoutPercentage, payoutStructure, userId]
+      [name, max_players, max_reentries, type, entry_price, startingStack, bbaStart, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery]
     );
 
     res.json(result.rows[0]);
@@ -1277,15 +1257,20 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
   }
 });
 
+// Temps de jeu réel : niveaux + pauses, au format HHhmm (ex: 3h30)
+function formatPlaytime(structure) {
+  const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
+  const totalMinutes = structure.levels.length * structure.levelMinutes + breaks * structure.breakMinutes;
+  return `${Math.floor(totalMinutes / 60)}h${String(totalMinutes % 60).padStart(2, '0')}`;
+}
+
 // Get tournament config preview
 app.post('/api/tournaments/preview', (req, res) => {
-  const { speed, max_players, max_reentries, entry_price, starting_blind_depth, blind_increase_rate, bba_start_level } = req.body;
+  const { max_players, max_reentries, entry_price, bba_start_level } = req.body;
 
   const startingStack = calculateStartingStack(max_players, max_reentries || 0);
-  const blindDepth = starting_blind_depth || 50; // Default to 50BB if not provided
-  const increaseRate = blind_increase_rate || 1.25; // Default to 1.25x if not provided
-  const bbaStart = bba_start_level || 6; // Default to level 6 if not provided
-  const structure = generateBlindStructure(startingStack, speed, blindDepth, increaseRate, bbaStart);
+  const settings = normalizeBlindSettings(req.body);
+  const structure = generateBlindStructure({ ...settings, bbaStartLevel: bba_start_level || 6 });
   const chipDistribution = calculateChipDistribution(startingStack, max_players, structure, max_reentries || 0);
 
   // Calculate max possible entries for prize pool
@@ -1296,9 +1281,9 @@ app.post('/api/tournaments/preview', (req, res) => {
     levelMinutes: structure.levelMinutes,
     breakFrequency: structure.breakFrequency,
     breakMinutes: structure.breakMinutes,
-    blindLevels: structure.levels, // Return all levels, no limit
+    blindLevels: structure.levels,
     chipDistribution,
-    estimatedDuration: `${Math.floor(structure.levels.length * structure.levelMinutes / 60)}+ hours`,
+    estimatedDuration: formatPlaytime(structure),
     prizePool: maxPossibleEntries * entry_price
   });
 });
@@ -1322,9 +1307,7 @@ app.patch('/api/tournaments/:id/status', verifyToken, verifyTournamentOwner, asy
       if (current.status === 'paused') {
         // Resume from pause
         // Check if we're resuming during a break or regular level
-        const speedConfig = SPEED_CONFIG[current.speed] || SPEED_CONFIG.normal;
-        const isBreak = current.current_level > 0 &&
-                        current.current_level % speedConfig.breakFrequency === 0;
+        const isBreak = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
 
         if (isBreak && current.break_start_time) {
           // Resuming during a break - restore break timer
@@ -1369,9 +1352,7 @@ app.patch('/api/tournaments/:id/status', verifyToken, verifyTournamentOwner, asy
     } else if (status === 'paused') {
       // Calculate elapsed time before pause (in seconds)
       // Handle breaks separately from regular levels
-      const speedConfig = SPEED_CONFIG[current.speed] || SPEED_CONFIG.normal;
-      const isBreak = current.current_level > 0 &&
-                      current.current_level % speedConfig.breakFrequency === 0;
+      const isBreak = (m, obj) => `isBreakAtLevel(${obj}.current_level, ${obj}.level_count, ${obj}.break_every)`;
 
       if (isBreak && current.break_start_time && current.status === 'running') {
         // Pausing during a break - save break elapsed time
@@ -1713,7 +1694,7 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
     // Calculate ICM payouts if tournament is ended
     let icmPayouts = [];
     if (tournament.status === 'ended') {
-      const payoutPercentage = tournament.icm_payout_percentage || 20;
+      const payoutPercentage = ICM_PAID_PERCENTAGE;
       const payoutStructure = tournament.icm_payout_structure || 'standard';
       const entryPrice = parseFloat(tournament.entry_price || 0);
 
@@ -1766,7 +1747,7 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
     // Tournament Info
     summary += `Tournament: ${tournament.name}\n`;
     summary += `Type: ${tournament.type.toUpperCase()}\n`;
-    summary += `Speed: ${tournament.speed.charAt(0).toUpperCase() + tournament.speed.slice(1)}\n`;
+    summary += `Level duration: ${tournament.level_minutes} min\n`;
     summary += `Buy-in: $${parseFloat(tournament.entry_price)}\n`;
     summary += `Starting Stack: ${tournament.starting_stack.toLocaleString()}\n`;
     summary += `Max Players: ${tournament.max_players}\n`;
@@ -1905,20 +1886,6 @@ app.delete('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (re
     console.error(err);
     res.status(500).json({ error: 'Database error' });
   }
-});
-
-// Get blind structure
-app.get('/api/blind-structure/:speed', (req, res) => {
-  const { speed } = req.params;
-  const { starting_stack, starting_blind_depth, blind_increase_rate, bba_start_level } = req.query;
-
-  // Use provided starting_stack or default to 10000
-  const startingStack = starting_stack ? parseInt(starting_stack) : 10000;
-  const blindDepth = starting_blind_depth ? parseInt(starting_blind_depth) : 50;
-  const increaseRate = blind_increase_rate ? parseFloat(blind_increase_rate) : 1.25;
-  const bbaStart = bba_start_level ? parseInt(bba_start_level) : 6;
-  const structure = generateBlindStructure(startingStack, speed, blindDepth, increaseRate, bbaStart);
-  res.json(structure);
 });
 
 // Serve static files from client/dist in production
