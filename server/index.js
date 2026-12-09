@@ -123,7 +123,6 @@ const DEFAULT_LEVEL_MINUTES = 20;
 const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
 const BLIND_GROWTH = 1.5;      // chaque niveau : SB x 1,5, arrondie aux valeurs de jetons
 const DEFAULT_BREAK_EVERY = 3; // pause tous les N niveaux (par défaut : après les niveaux 3, 6, 9...)
-const ICM_PAID_PERCENTAGE = 20; // part des joueurs payés en ICM (réglage fixe)
 const DEFAULT_BREAK_MINUTES = 10;
 
 // Valeurs saisies pour la structure, avec valeurs par défaut
@@ -219,19 +218,20 @@ function calculateStartingStack(maxPlayers, maxReentries = 0) {
   return Math.max(smallestDenom, finalStack);
 }
 
+// Tableaux de gains : la structure fixe le nombre de places payées
+const PAYOUT_TABLES = {
+  standard: [50, 30, 20], // 50 / 30 / 20
+  two_places: [60, 40]    // 60 / 40
+};
+
 // Calculate ICM payout distribution
 // Returns an array of prize amounts for each position (1st, 2nd, 3rd, etc.)
-function calculateICMPayouts(totalPlayers, payoutPercentage, payoutStructure, prizePool, entryPrice = 0) {
-  // Calculate how many players get paid (top X%)
-  const numWinners = Math.max(1, Math.floor(totalPlayers * (payoutPercentage / 100)));
-
+function calculateICMPayouts(totalPlayers, payoutStructure, prizePool, entryPrice = 0) {
   // If winner takes all, first gets (prize pool - 1 buy-in), second gets 1 buy-in back
   if (payoutStructure === 'winner_takes_all') {
     const payouts = new Array(totalPlayers).fill(0);
     if (totalPlayers > 0) {
-      // First place gets prize pool minus one buy-in
       payouts[0] = Math.max(0, prizePool - entryPrice);
-      // Second place gets their buy-in back (if there are at least 2 players)
       if (totalPlayers >= 2 && entryPrice > 0) {
         payouts[1] = entryPrice;
       }
@@ -239,102 +239,20 @@ function calculateICMPayouts(totalPlayers, payoutPercentage, payoutStructure, pr
     return payouts;
   }
 
-  // Calculate payout percentages based on structure
-  let payoutPercentages = [];
-
-  if (payoutStructure === 'flat') {
-    // Equal distribution among all winners
-    const equalShare = 100 / numWinners;
-    payoutPercentages = new Array(numWinners).fill(equalShare);
-  } else if (payoutStructure === 'steep') {
-    // Steep: 60/25/15 for top 3, then distribute remaining
-    if (numWinners === 1) {
-      payoutPercentages = [100];
-    } else if (numWinners === 2) {
-      payoutPercentages = [65, 35];
-    } else if (numWinners === 3) {
-      payoutPercentages = [60, 25, 15];
-    } else {
-      // For more than 3, use steep distribution for top 3, then distribute remaining
-      const top3Total = 60 + 25 + 15;
-      const remaining = 100 - top3Total;
-      payoutPercentages = [60, 25, 15];
-
-      // Distribute remaining percentage among remaining positions
-      const remainingPositions = numWinners - 3;
-      if (remainingPositions > 0) {
-        const remainingPerPosition = remaining / remainingPositions;
-        for (let i = 0; i < remainingPositions; i++) {
-          payoutPercentages.push(remainingPerPosition);
-        }
-      }
-    }
-  } else {
-    // Standard: 50/30/20 for top 3, then distribute remaining
-    if (numWinners === 1) {
-      payoutPercentages = [100];
-    } else if (numWinners === 2) {
-      payoutPercentages = [60, 40];
-    } else if (numWinners === 3) {
-      payoutPercentages = [50, 30, 20];
-    } else {
-      // For more than 3, use standard distribution for top 3, then distribute remaining
-      const top3Total = 50 + 30 + 20;
-      const remaining = 100 - top3Total;
-      payoutPercentages = [50, 30, 20];
-
-      // Distribute remaining percentage among remaining positions
-      const remainingPositions = numWinners - 3;
-      if (remainingPositions > 0) {
-        const remainingPerPosition = remaining / remainingPositions;
-        for (let i = 0; i < remainingPositions; i++) {
-          payoutPercentages.push(remainingPerPosition);
-        }
-      }
-    }
-  }
-
-  // Normalize percentages to ensure they sum to 100
-  const totalPercent = payoutPercentages.reduce((sum, p) => sum + p, 0);
-  if (totalPercent !== 100) {
-    payoutPercentages = payoutPercentages.map(p => (p / totalPercent) * 100);
-  }
-
-  // Calculate actual prize amounts - use exact calculations, round only at the end
+  const table = PAYOUT_TABLES[payoutStructure] || PAYOUT_TABLES.standard;
+  const paidPlaces = Math.min(table.length, totalPlayers);
   const payouts = new Array(totalPlayers).fill(0);
+  if (paidPlaces === 0) return payouts;
 
-  // Calculate all payouts based on percentages
-  for (let i = 0; i < numWinners && i < payoutPercentages.length; i++) {
-    payouts[i] = (prizePool * payoutPercentages[i]) / 100;
+  // Renormalise si moins de joueurs que de places dans le tableau
+  const tableTotal = table.slice(0, paidPlaces).reduce((sum, p) => sum + p, 0);
+  for (let i = 0; i < paidPlaces; i++) {
+    payouts[i] = Math.round((prizePool * table[i] / tableTotal) * 100) / 100;
   }
 
-  // Calculate total of calculated payouts
-  let calculatedTotal = payouts.reduce((sum, p) => sum + p, 0);
-
-  // Adjust to ensure exact match with prize pool
-  const diff = prizePool - calculatedTotal;
-  if (Math.abs(diff) > 0.0001) { // Only adjust if there's a meaningful difference
-    // Add difference to first place to ensure total matches exactly
-    if (payouts[0] > 0) {
-      payouts[0] += diff;
-    }
-  }
-
-  // Round to 2 decimal places for display/storage
-  for (let i = 0; i < payouts.length; i++) {
-    payouts[i] = Math.round(payouts[i] * 100) / 100;
-  }
-
-  // Final verification: ensure total matches prize pool exactly after rounding
-  const finalTotal = payouts.reduce((sum, p) => sum + p, 0);
-  const finalDiff = prizePool - finalTotal;
-  if (Math.abs(finalDiff) > 0.01) { // Adjust if rounding caused significant difference
-    // Adjust first place to make up the difference
-    if (payouts[0] > 0) {
-      payouts[0] = Math.round((payouts[0] + finalDiff) * 100) / 100;
-    }
-  }
-
+  // Ajuste les arrondis sur la première place
+  const diff = Math.round((prizePool - payouts.reduce((sum, p) => sum + p, 0)) * 100) / 100;
+  payouts[0] = Math.round((payouts[0] + diff) * 100) / 100;
   return payouts;
 }
 
@@ -816,20 +734,19 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
 
     let icmPayouts = [];
     if (tournament.status === 'ended') {
-      const payoutPercentage = ICM_PAID_PERCENTAGE;
       const payoutStructure = tournament.icm_payout_structure || 'standard';
       const totalPlayers = entries.length;
       const entryPrice = parseFloat(tournament.entry_price || 0);
 
       if (tournament.type === 'icm') {
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalPlayers, payoutPercentage, payoutStructure, prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, prizePoolAvailable, entryPrice);
       } else if (tournament.type === 'ko' || tournament.type === 'pko') {
         const icmPrizePool = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalPlayers, payoutPercentage, payoutStructure, icmPrizePool, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, icmPrizePool, entryPrice);
       } else {
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalPlayers, 10, 'winner_takes_all', prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, 'winner_takes_all', prizePoolAvailable, entryPrice);
       }
     }
 
@@ -1152,7 +1069,6 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
     // Calculate ICM payouts if tournament is ended
     let icmPayouts = [];
     if (tournament.status === 'ended') {
-      const payoutPercentage = ICM_PAID_PERCENTAGE;
       const payoutStructure = tournament.icm_payout_structure || 'standard';
       const totalPlayers = entries.length;
 
@@ -1161,16 +1077,16 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
       if (tournament.type === 'icm') {
         // For ICM tournaments: prize pool minus bounties goes to ICM
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalPlayers, payoutPercentage, payoutStructure, prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, prizePoolAvailable, entryPrice);
       } else if (tournament.type === 'ko' || tournament.type === 'pko') {
         // For KO and PKO tournaments: ICM prize pool = total prize pool - bounties actually paid
         // The winner's bounty (never collected) goes to the ICM pool
         const icmPrizePool = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalPlayers, payoutPercentage, payoutStructure, icmPrizePool, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, icmPrizePool, entryPrice);
       } else {
         // For Mystery KO and other types: winner takes all (prize pool minus bounties)
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalPlayers, 10, 'winner_takes_all', prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, 'winner_takes_all', prizePoolAvailable, entryPrice);
       }
     }
 
@@ -1704,19 +1620,18 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
     // Calculate ICM payouts if tournament is ended
     let icmPayouts = [];
     if (tournament.status === 'ended') {
-      const payoutPercentage = ICM_PAID_PERCENTAGE;
       const payoutStructure = tournament.icm_payout_structure || 'standard';
       const entryPrice = parseFloat(tournament.entry_price || 0);
 
       if (tournament.type === 'icm') {
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalEntries, payoutPercentage, payoutStructure, prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalEntries, payoutStructure, prizePoolAvailable, entryPrice);
       } else if (tournament.type === 'ko' || tournament.type === 'pko') {
         const icmPrizePool = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalEntries, payoutPercentage, payoutStructure, icmPrizePool, entryPrice);
+        icmPayouts = calculateICMPayouts(totalEntries, payoutStructure, icmPrizePool, entryPrice);
       } else {
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalEntries, 10, 'winner_takes_all', prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalEntries, 'winner_takes_all', prizePoolAvailable, entryPrice);
       }
     }
 

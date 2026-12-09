@@ -15,10 +15,9 @@ const STARTING_STACK_OPTIONS = [5000, 10000, 15000, 20000, 30000];
 const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
 
 const ICM_PAYOUT_STRUCTURES = [
-  { value: 'standard', label: 'form.struct.standard', desc: 'form.struct.standard.desc' },
-  { value: 'steep', label: 'form.struct.steep', desc: 'form.struct.steep.desc' },
-  { value: 'flat', label: 'form.struct.flat', desc: 'form.struct.flat.desc' },
-  { value: 'winner_takes_all', label: 'form.struct.winner_takes_all', desc: 'form.struct.winner_takes_all.desc' }
+  { value: 'standard', text: '50 / 30 / 20' },
+  { value: 'two_places', text: '60 / 40' },
+  { value: 'winner_takes_all', key: 'form.struct.winner_takes_all' }
 ];
 
 const selectedClass = (selected) => `
@@ -358,7 +357,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
             <label className="block text-sm font-medium text-gray-400 mb-2">
               {t('form.payoutStructure')}
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               {ICM_PAYOUT_STRUCTURES.map(option => (
                 <button
                   key={option.value}
@@ -366,14 +365,10 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
                   onClick={() => updateField('icm_payout_structure', option.value)}
                   className={selectedClass(formData.icm_payout_structure === option.value)}
                 >
-                  <div className="font-semibold text-sm">{t(option.label)}</div>
-                  <div className="text-xs text-gray-500 mt-1">{t(option.desc)}</div>
+                  <div className="font-semibold text-sm font-mono">{option.key ? t(option.key) : option.text}</div>
                 </button>
               ))}
             </div>
-            <p className="text-xs text-gray-500 mt-1">
-              {t('form.payoutStructureNote')}
-            </p>
           </div>
         </>
       )}
