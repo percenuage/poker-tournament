@@ -70,6 +70,19 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     fetchPreview();
   }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.bba_start_level]);
 
+  // BBA : du niveau 3 jusqu'à 2/3 du nombre de niveaux (arrondi inférieur), ou désactivé
+  const levelCountValue = parseInt(formData.level_count) || 12;
+  const maxBbaLevel = Math.floor((levelCountValue * 2) / 3);
+  const bbaOptions = [0, ...Array.from({ length: Math.max(0, maxBbaLevel - 2) }, (_, i) => i + 3)];
+
+  // Si le nombre de niveaux baisse, ramène le BBA dans la liste disponible
+  useEffect(() => {
+    setFormData(prev => {
+      if (prev.bba_start_level <= maxBbaLevel) return prev;
+      return { ...prev, bba_start_level: maxBbaLevel >= 3 ? maxBbaLevel : 0 };
+    });
+  }, [maxBbaLevel]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -256,8 +269,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           onChange={(e) => updateField('bba_start_level', parseInt(e.target.value))}
           className="select"
         >
-          {[3, 4, 5, 6, 7, 8, 9, 10, 12, 15].map(n => (
-            <option key={n} value={n}>{t('common.level', { n })}</option>
+          {bbaOptions.map(n => (
+            <option key={n} value={n}>{n === 0 ? t('form.bbaDisabled') : t('common.level', { n })}</option>
           ))}
         </select>
         <p className="text-xs text-gray-500 mt-1">

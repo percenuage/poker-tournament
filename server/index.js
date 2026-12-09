@@ -148,7 +148,7 @@ function generateBlindStructure({ startSb = DEFAULT_START_SB, levelCount = DEFAU
     }
     const bb = sb * 2;
     // BBA : l'ante est égale à la big blind à partir du niveau choisi
-    const ante = level >= bbaStartLevel ? bb : 0;
+    const ante = bbaStartLevel > 0 && level >= bbaStartLevel ? bb : 0;
     levels.push({ sb, bb, ante });
   }
 
@@ -1240,7 +1240,7 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
 
     const startingStack = calculateStartingStack(max_players, max_reentries || 0);
     const { startSb, levelCount, levelMinutes, breakEvery } = normalizeBlindSettings(req.body);
-    const bbaStart = bba_start_level || 6; // Default to level 6 if not provided
+    const bbaStart = bba_start_level ?? 6; // Default to level 6; 0 = disabled
     const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
 
     const result = await pool.query(
@@ -1270,7 +1270,7 @@ app.post('/api/tournaments/preview', (req, res) => {
 
   const startingStack = calculateStartingStack(max_players, max_reentries || 0);
   const settings = normalizeBlindSettings(req.body);
-  const structure = generateBlindStructure({ ...settings, bbaStartLevel: bba_start_level || 6 });
+  const structure = generateBlindStructure({ ...settings, bbaStartLevel: bba_start_level ?? 6 });
   const chipDistribution = calculateChipDistribution(startingStack, max_players, structure, max_reentries || 0);
 
   // Calculate max possible entries for prize pool
