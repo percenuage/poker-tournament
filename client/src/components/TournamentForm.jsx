@@ -20,6 +20,16 @@ const ICM_PAYOUT_STRUCTURES = [
   { value: 'winner_takes_all', key: 'form.struct.winner_takes_all' }
 ];
 
+// Répartition personnalisée xx:yy[:zz...] : 2 à 10 nombres de 1 à 99, somme = 100
+const parseCustomPayout = (value) => {
+  const trimmed = value.trim();
+  if (!/^\d{1,2}(:\d{1,2}){1,9}$/.test(trimmed)) return null;
+  const parts = trimmed.split(':').map(Number);
+  if (parts.some(p => p < 1 || p > 99)) return null;
+  if (parts.reduce((sum, p) => sum + p, 0) !== 100) return null;
+  return parts;
+};
+
 const selectedClass = (selected) => `
   p-3 rounded-lg border text-center transition-all
   ${selected
@@ -27,8 +37,14 @@ const selectedClass = (selected) => `
     : 'border-white/10 hover:border-white/30 text-gray-300'}
 `;
 
+// Tableaux des structures prédéfinies (pour la note explicative)
+const PRESET_TABLES = {
+  standard: [50, 30, 20],
+  two_places: [60, 40]
+};
+
 export default function TournamentForm({ onCreated, onCancel, token }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const [formData, setFormData] = useState({
     name: '',
     max_players: 8,
@@ -42,7 +58,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     break_minutes: 10,
     starting_stack: 10000,
     bba_start_level: 0,
-    icm_payout_structure: 'standard'
+    icm_payout_structure: 'standard',
+    custom_payout: ''
   });
 
   const [preview, setPreview] = useState(null);
@@ -86,6 +103,25 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
       return { ...prev, bba_start_level: maxBbaLevel >= 3 ? maxBbaLevel : 0 };
     });
   }, [maxBbaLevel]);
+
+  // Répartition personnalisée : active dès qu'un texte est saisi, valide seulement si le format est correct
+  const customActive = formData.custom_payout.trim() !== '';
+  const customValid = customActive && parseCustomPayout(formData.custom_payout) !== null;
+
+  // Note explicative sous les structures de gains
+  const ordinalLabel = (n) => {
+    if (lang === 'fr') return n === 1 ? '1er' : `${n}e`;
+    const suffix = { one: 'st', two: 'nd', few: 'rd', other: 'th' }[new Intl.PluralRules('en', { type: 'ordinal' }).select(n)];
+    return `${n}${suffix}`;
+  };
+  const payoutTableText = (parts) =>
+    parts.map((pct, i) => t('form.payoutNote.place', { place: ordinalLabel(i + 1), pct })).join(' | ') + t('form.payoutNote.suffix');
+  const payoutNote = () => {
+    if (customValid) return payoutTableText(parseCustomPayout(formData.custom_payout));
+    if (customActive) return t('form.customPayoutNote');
+    if (formData.icm_payout_structure === 'winner_takes_all') return t('form.payoutNote.wta');
+    return payoutTableText(PRESET_TABLES[formData.icm_payout_structure] || PRESET_TABLES.standard);
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -357,18 +393,31 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
             <label className="block text-sm font-medium text-gray-400 mb-2">
               {t('form.payoutStructure')}
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               {ICM_PAYOUT_STRUCTURES.map(option => (
                 <button
                   key={option.value}
                   type="button"
-                  onClick={() => updateField('icm_payout_structure', option.value)}
-                  className={selectedClass(formData.icm_payout_structure === option.value)}
+                  onClick={() => setFormData(prev => ({ ...prev, icm_payout_structure: option.value, custom_payout: '' }))}
+                  className={selectedClass(!customActive && formData.icm_payout_structure === option.value)}
                 >
                   <div className="font-semibold text-sm font-mono">{option.key ? t(option.key) : option.text}</div>
                 </button>
               ))}
+              <input
+                type="text"
+                value={formData.custom_payout}
+                onChange={(e) => updateField('custom_payout', e.target.value)}
+                placeholder="xx:yy:zz"
+                className={`input py-2 font-mono text-center ${
+                  !customActive ? '' : customValid ? 'border-gold-500 bg-gold-500/10 text-gold-400' : 'border-red-500 text-red-300'
+                }`}
+              />
             </div>
+            {customActive && !customValid && (
+              <p className="text-xs text-red-400 mt-1">{t('form.customInvalid')}</p>
+            )}
+            <p className="text-xs text-gray-500 mt-1 truncate">{payoutNote()}</p>
           </div>
         </>
       )}
@@ -447,7 +496,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </button>
         <button
           type="submit"
-          disabled={loading || !formData.name || formData.entry_price === ''}
+          disabled={loading || !formData.name || formData.entry_price === '' || (customActive && !customValid)}
           className="btn btn-gold flex-1"
         >
           {loading ? t('form.creating') : t('form.submit')}
