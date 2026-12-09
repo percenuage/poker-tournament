@@ -11,6 +11,7 @@ const TYPES = [
 ];
 
 const START_SB_OPTIONS = [5, 10, 25, 50, 100];
+const STARTING_STACK_OPTIONS = [5000, 10000, 15000, 20000, 30000];
 const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
 
 const ICM_PAYOUT_STRUCTURES = [
@@ -40,6 +41,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     break_every: 3,
     level_minutes: 20,
     break_minutes: 10,
+    starting_stack: 10000,
     bba_start_level: 0,
     icm_payout_structure: 'standard'
   });
@@ -61,6 +63,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           break_every: formData.break_every,
           level_minutes: formData.level_minutes,
           break_minutes: formData.break_minutes,
+          starting_stack: formData.starting_stack,
           bba_start_level: formData.bba_start_level
         });
         setPreview(data);
@@ -70,7 +73,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     };
 
     fetchPreview();
-  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.bba_start_level]);
+  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.starting_stack, formData.bba_start_level]);
 
   // BBA : du niveau 3 jusqu'à 2/3 du nombre de niveaux (arrondi inférieur), ou désactivé
   const levelCountValue = parseInt(formData.level_count) || 12;
@@ -375,8 +378,31 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </>
       )}
 
+      {/* Starting stack */}
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-2">
+          {t('common.startingStack')}
+        </label>
+        <div className="grid grid-cols-5 gap-2">
+          {STARTING_STACK_OPTIONS.map(stack => (
+            <button
+              key={stack}
+              type="button"
+              onClick={() => updateField('starting_stack', stack)}
+              className={selectedClass(formData.starting_stack === stack)}
+            >
+              <div className="font-semibold text-sm font-mono">{stack / 1000}k</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Preview Section */}
-      {preview && (
+      {!preview ? (
+        <div className="p-5 bg-casino-black/50 rounded-xl border border-white/5 text-center text-gray-500">
+          {t('form.loadingPreview')}
+        </div>
+      ) : (
         <div className="p-5 bg-casino-black/50 rounded-xl border border-white/5 space-y-4">
           <h3 className="font-display text-lg gold-text">{t('form.preview')}</h3>
 

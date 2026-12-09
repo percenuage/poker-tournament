@@ -95,6 +95,7 @@ export default {
   'form.levelCount': 'Number of levels',
   'form.levelsOption': '{n} levels',
   'form.breakLabel': 'BREAK',
+  'form.loadingPreview': 'Loading preview...',
   'form.bbaDisabled': 'Disabled',
   'form.breakEvery': 'Break every N levels',
   'form.breakDuration': 'Break duration',

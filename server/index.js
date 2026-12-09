@@ -1248,7 +1248,7 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
     const { name, max_players, max_reentries, type, entry_price, bba_start_level, icm_payout_structure } = req.body;
     const userId = req.user.uid;
 
-    const startingStack = calculateStartingStack(max_players, max_reentries || 0);
+    const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, max_reentries || 0);
     const { startSb, levelCount, levelMinutes, breakEvery, breakMinutes } = normalizeBlindSettings(req.body);
     const bbaStart = bba_start_level ?? 6; // Default to level 6; 0 = disabled
     const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
@@ -1278,7 +1278,7 @@ function formatPlaytime(structure) {
 app.post('/api/tournaments/preview', (req, res) => {
   const { max_players, max_reentries, entry_price, bba_start_level } = req.body;
 
-  const startingStack = calculateStartingStack(max_players, max_reentries || 0);
+  const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, max_reentries || 0);
   const settings = normalizeBlindSettings(req.body);
   const structure = generateBlindStructure({ ...settings, bbaStartLevel: bba_start_level ?? 6 });
   const chipDistribution = calculateChipDistribution(startingStack, max_players, structure, max_reentries || 0);
