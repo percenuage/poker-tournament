@@ -190,8 +190,18 @@ export default function PublicDisplay() {
       </header>
 
       {/* Main Content - Split Layout */}
+      {/*<main className="w-full px-4 lg:px-6 py-3 lg:py-4 min-h-screen lg:h-[calc(100vh-80px)] grid grid-cols-1 lg:grid-cols-12 gap-4">*/}
       <main className="max-w-[1920px] mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 min-h-[calc(100vh-140px)] sm:min-h-[calc(100vh-120px)] md:h-[calc(100vh-100px)] flex flex-col lg:flex-row gap-4">
-        {/* Left Side - Main Content */}
+        {/* Left Side */}
+        <div className="flex flex-col gap-4 lg:w-1/3">
+          {/* Blind Structure */}
+          <BlindStructure
+            levels={blindStructure}
+            currentLevel={tournament.current_level}
+            breakFrequency={tournament.blindStructure.breakFrequency}
+            breakMinutes={tournament.blindStructure.breakMinutes}
+          />
+        </div>
         <div className="flex-1 flex flex-col gap-4 lg:w-2/3">
           {/* Timer - Most Important */}
           <TileTimer time={localTimeRemaining} colorClass={timerColor} />
@@ -214,7 +224,7 @@ export default function PublicDisplay() {
           </div>
         </div>
 
-        {/* Right Side - Blinds Structure & Leaderboard */}
+        {/* Right Side - Leaderboard */}
         <div className="flex flex-col gap-4 lg:w-1/3">
           {/* Leaderboard */}
           {tournament.leaderboard && (
@@ -224,13 +234,6 @@ export default function PublicDisplay() {
               tournamentType={tournament.type}
             />
           )}
-          {/* Blind Structure */}
-          <BlindStructure
-            levels={blindStructure}
-            currentLevel={tournament.current_level}
-            breakFrequency={tournament.blindStructure.breakFrequency}
-            breakMinutes={tournament.blindStructure.breakMinutes}
-          />
         </div>
       </main>
 
