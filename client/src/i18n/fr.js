@@ -139,7 +139,7 @@ export default {
   'form.struct.winner_takes_all': 'Le gagnant prend tout',
   'form.struct.winner_takes_all.desc': 'Tout moins 1 buy-in au 1er, 1 buy-in au 2e',
 
-  'game.back': '← Retour',
+  'game.back': 'Retour',
   'game.backToDashboard': 'Retour au tableau de bord',
   'game.openDisplay': 'Mode TV',
   'game.levelTimer': 'Minuteur du niveau',

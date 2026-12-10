@@ -224,7 +224,6 @@ export default function PublicDisplay() {
               tournamentType={tournament.type}
             />
           )}
-
           {/* Blind Structure */}
           <BlindStructure
             levels={blindStructure}

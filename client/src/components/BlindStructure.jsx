@@ -9,7 +9,7 @@ export default function BlindStructure({ levels = [], currentLevel, breakFrequen
 
   return (
     <div className="card p-4 sm:p-6 overflow-hidden flex flex-col flex-1 min-h-[300px] sm:min-h-0">
-      <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white mb-3 sm:mb-4 pb-2 sm:pb-3 border-b border-white/10">
+      <h2 className="font-display text-lg md:text-xl font-bold text-white mb-3 sm:mb-4 pb-2 sm:pb-3 border-b border-white/10">
         {t('common.blindStructure')}
       </h2>
       <div className="flex-1 overflow-y-auto">

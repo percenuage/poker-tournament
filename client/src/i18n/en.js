@@ -139,7 +139,7 @@ export default {
   'form.struct.winner_takes_all': 'Winner Takes All',
   'form.struct.winner_takes_all.desc': 'All - 1 buy-in to 1st, 1 buy-in to 2nd',
 
-  'game.back': '← Back',
+  'game.back': 'Back',
   'game.backToDashboard': 'Back to Dashboard',
   'game.openDisplay': 'Mode TV',
   'game.levelTimer': 'Level Timer',

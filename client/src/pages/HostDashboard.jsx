@@ -1,13 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { TrashIcon, ArrowTopRightOnSquareIcon, TvIcon } from '@heroicons/react/24/outline';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchTournaments, deleteTournament, formatCurrency, formatDateTime } from '../utils/api';
 import TournamentForm from '../components/TournamentForm';
 import { trackTournamentCreated } from '../utils/analytics';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
-import BadgeStatus from "../components/BadgeStatus.jsx";
 import TournamentList from '../components/TournamentList';
 
 export default function HostDashboard() {
