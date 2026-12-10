@@ -6,6 +6,7 @@ import Leaderboard from '../components/Leaderboard';
 import { formatClock } from '../utils/locale';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import BlindStructure from '../components/BlindStructure';
 
 export default function PublicDisplay() {
   const { id } = useParams();
@@ -192,14 +193,9 @@ export default function PublicDisplay() {
             <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-500 mb-2 sm:mb-3">
               {t('display.timeRemaining')}
             </div>
-            <div className={`timer-display text-6xl sm:text-7xl md:text-9xl lg:text-[12rem] font-bold ${timerColor} mb-2`}>
+            <div className={`timer-display text-6xl sm:text-7xl md:text-9xl lg:text-[12rem] font-bold ${timerColor}`}>
               {formatTime(localTimeRemaining)}
             </div>
-            {/*<div className="text-gray-500 text-sm sm:text-base">*/}
-            {/*  {stats?.isBreak*/}
-            {/*    ? t('display.breakMinutes', { n: stats?.breakMinutes })*/}
-            {/*    : t('display.levelMinutes', { n: stats?.levelMinutes })}*/}
-            {/*</div>*/}
           </div>
 
           {/* Current Blinds - High Importance */}
@@ -321,77 +317,12 @@ export default function PublicDisplay() {
           )}
 
           {/* Blind Structure */}
-          <div className="card p-4 sm:p-6 overflow-hidden flex flex-col flex-1 min-h-[300px] sm:min-h-0">
-            <h2 className="font-display text-lg sm:text-xl md:text-2xl font-bold text-white mb-3 sm:mb-4 pb-2 sm:pb-3 border-b border-white/10">
-              {t('common.blindStructure')}
-            </h2>
-            <div className="flex-1 overflow-y-auto">
-              <div className="space-y-1">
-                {blindStructure.map((level, index) => {
-                  const levelNum = index + 1;
-                  const isCurrent = levelNum === tournament.current_level;
-                  const isPast = levelNum < tournament.current_level;
-                  const isNext = levelNum === tournament.current_level + 1;
-
-                  return (
-                    <React.Fragment key={index}>
-                    <div
-                      key={index}
-                      className={`p-2 sm:p-3 rounded-lg transition-all ${
-                        isCurrent
-                          ? 'bg-gold-500/20 border-2 border-gold-500/50'
-                          : isPast
-                            ? 'bg-casino-black/50 opacity-60'
-                            : isNext
-                              ? 'bg-amber-500/10 border border-amber-500/30'
-                              : 'bg-casino-black/30 hover:bg-casino-black/50'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
-                          <span className={`font-mono text-sm sm:text-base font-bold flex-shrink-0 ${
-                            isCurrent ? 'text-gold-400' : isPast ? 'text-gray-500' : 'text-gray-400'
-                          }`}>
-                            {levelNum}
-                          </span>
-                          <div className="font-mono text-sm sm:text-base min-w-0">
-                            <span className={isCurrent ? 'text-gold-400 font-bold' : isPast ? 'text-gray-500' : 'text-gray-300'}>
-                              {formatNumber(level.sb)}
-                            </span>
-                            <span className="text-gray-600 mx-1">/</span>
-                            <span className={isCurrent ? 'text-gold-300 font-bold' : isPast ? 'text-gray-500' : 'text-gray-300'}>
-                              {formatNumber(level.bb)}
-                            </span>
-                            {level.ante > 0 && (
-                              <>
-                                <span className="text-gray-600 mx-1">|</span>
-                                <span className={`text-xs sm:text-sm ${
-                                  isCurrent ? 'text-emerald-400' : isPast ? 'text-gray-500' : 'text-gray-400'
-                                }`}>
-                                  A: {formatNumber(level.ante)}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                        {isCurrent && (
-                          <span className="text-xs sm:text-sm px-2 py-0.5 bg-gold-500/30 text-gold-300 rounded font-semibold flex-shrink-0">
-                            {t('common.current')}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    {levelNum % tournament.blindStructure.breakFrequency === 0 && levelNum < blindStructure.length && (
-                      <div className="p-2 rounded-lg bg-amber-500/10 border border-dashed border-amber-500/30 text-center text-xs font-semibold tracking-widest text-amber-300">
-                        {t('form.breakLabel')} · {t('form.minutes', { n: tournament.blindStructure.breakMinutes })}
-                      </div>
-                    )}
-                    </React.Fragment>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
+          <BlindStructure
+            levels={blindStructure}
+            currentLevel={tournament.current_level}
+            breakFrequency={tournament.blindStructure.breakFrequency}
+            breakMinutes={tournament.blindStructure.breakMinutes}
+          />
         </div>
       </main>
 

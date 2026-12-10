@@ -57,7 +57,7 @@ export default {
   'common.currentBlinds': 'Current Blinds',
   'common.nextLevel': 'Next Level',
   'common.prizePool': 'Prize Pool',
-  'common.avgStack': 'Avg Stack',
+  'common.avgStack': 'Average Stack',
   'common.startingStack': 'Starting Stack',
   'common.blindStructure': 'Blind Structure',
   'common.chipDistribution': 'Chip Distribution',
