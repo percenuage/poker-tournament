@@ -270,19 +270,19 @@ export default function PublicDisplay() {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
             <div className="card p-4 sm:p-5 text-center">
               <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-600 mb-2">{t('common.prizePool')}</div>
-              <div className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-emerald-400 break-words">
+              <div className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gold-400 break-words">
                 {formatCurrency(stats?.totalPrizePool || 0)}
               </div>
               <div className="text-gray-600 text-xs sm:text-sm mt-1">
-                {t('dashboard.buyIn', { amount: formatCurrency(parseFloat(tournament.entry_price)) })}
+                {t('common.buyIn')} • {formatCurrency(parseFloat(tournament.entry_price))}
                 {(tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko') && (
-                  <span className="block mt-1 text-amber-400">
-                    {t(tournament.type === 'pko' ? 'display.startingBounty' : 'display.bounty', { amount: formatCurrency(Math.ceil(parseFloat(tournament.entry_price) / 2)) })}
+                  <span className="block mt-1">
+                    {t(tournament.type === 'pko' ? 'display.startingBounty' : 'leaderboard.bounty')} • {formatCurrency(Math.ceil(parseFloat(tournament.entry_price) / 2))}
                   </span>
                 )}
                 {tournament.type === 'pko' && tournament.leaderboard?.totalBountiesPaid > 0 && (
-                  <span className="block mt-1 text-emerald-400">
-                    {t('display.bountiesPaid', { amount: formatCurrency(tournament.leaderboard.totalBountiesPaid) })}
+                  <span className="block mt-1 text-gold-400">
+                    {t('display.bountiesPaid')} • {formatCurrency(tournament.leaderboard.totalBountiesPaid)}
                   </span>
                 )}
               </div>
@@ -300,8 +300,8 @@ export default function PublicDisplay() {
               <div className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white break-words">
                 {formatNumber(stats?.averageStack || tournament.starting_stack)}
                 {stats?.currentBlind?.bb > 0 && (
-                  <span className="text-gold-400 text-xl sm:text-2xl md:text-3xl lg:text-4xl ml-1 sm:ml-2 block sm:inline">
-                    ({Math.round((stats?.averageStack || tournament.starting_stack) / stats.currentBlind.bb)}BB)
+                  <span className="text-gold-400 text-xl sm:text-2xl md:text-3xl lg:text-4xl ml-1 sm:ml-2 block">
+                    ({Math.round((stats?.averageStack || tournament.starting_stack) / stats.currentBlind.bb)} BB)
                   </span>
                 )}
               </div>
