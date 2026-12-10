@@ -11,7 +11,7 @@ export default function KnockoutHistory({ tournamentType, knockouts }) {
 
   return (
     <div className="card p-4">
-      <h3 className="font-display text-lg text-white mb-4">{t('game.recentKOs')}</h3>
+      <h3 className="font-display text-xl font-bold text-white mb-4">{t('game.recentKOs')}</h3>
       <div className="space-y-2 max-h-60 overflow-y-auto">
         {knockouts.slice(0, 10).map(ko => {
           const bountyAmount = parseFloat(ko.bounty_amount) || 0;
