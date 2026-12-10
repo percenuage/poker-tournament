@@ -7,6 +7,11 @@ import { formatClock } from '../utils/locale';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import BlindStructure from '../components/BlindStructure';
+import TileTimer from '../components/TileTimer';
+import TileStack from '../components/TileStack';
+import TilePlayers from '../components/TilePlayers';
+import TileBlinds from '../components/TileBlinds';
+import TilePrizePool from '../components/TilePrizePool';
 
 export default function PublicDisplay() {
   const { id } = useParams();
@@ -189,119 +194,23 @@ export default function PublicDisplay() {
         {/* Left Side - Main Content */}
         <div className="flex-1 flex flex-col gap-4 sm:gap-6 lg:w-2/3">
           {/* Timer - Most Important */}
-          <div className="card p-4 sm:p-6 md:p-8 text-center">
-            <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-500 mb-2 sm:mb-3">
-              {t('display.timeRemaining')}
-            </div>
-            <div className={`timer-display text-6xl sm:text-7xl md:text-9xl lg:text-[12rem] font-bold ${timerColor}`}>
-              {formatTime(localTimeRemaining)}
-            </div>
-          </div>
+          <TileTimer time={localTimeRemaining} colorClass={timerColor} />
 
           {/* Current Blinds - High Importance */}
-          <div className="card p-4 sm:p-6">
-            {breakNow ? (
-              <div className="font-display text-4xl sm:text-5xl md:text-6xl font-bold gold-text text-center py-3 sm:py-5">
-                {t('form.breakLabel')}
-              </div>
-            ) : (
-              <>
-                <div className="text-xs text-center sm:text-sm uppercase tracking-widest text-gray-500 mb-3 sm:mb-4">
-                  {t('common.level', { n: tournament.current_level })}
-                </div>
-                <div className="flex items-baseline gap-2 sm:gap-4 justify-center flex-wrap">
-                  <span className="font-mono text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-gold-400">
-                    {formatNumber(stats?.currentBlind?.sb || 0)}
-                  </span>
-                  <span className="text-2xl sm:text-3xl md:text-4xl text-gray-600">/</span>
-                  <span className="font-mono text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold text-gold-300">
-                    {formatNumber(stats?.currentBlind?.bb || 0)}
-                  </span>
-                </div>
-                {stats?.currentBlind?.ante > 0 && (
-                  <div className="mt-3 sm:mt-4 text-center text-lg sm:text-xl md:text-2xl">
-                    <span className="text-gray-500">{t('display.ante')} </span>
-                    <span className="font-mono text-emerald-400 font-bold">
-                      {formatNumber(stats.currentBlind.ante)}
-                    </span>
-                  </div>
-                )}
-              </>
-            )}
-            {nextBlindShown && (
-              <div className="mt-4 sm:mt-6 pt-4 sm:pt-6 border-t border-white/5">
-                <div className="text-xs text-center sm:text-sm uppercase tracking-widest text-gray-600 mb-3 sm:mb-4">
-                  {t('common.nextLevel')}
-                </div>
-                <div className="flex items-baseline gap-2 sm:gap-3 justify-center opacity-70 flex-wrap">
-                  {breakNext ? (
-                    <span  className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300 uppercase tracking-widest">
-                      {t('form.breakLabel')}
-                    </span>
-                  ) : (
-                    <>
-                      <span className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300">
-                        {formatNumber(nextBlindShown.sb)}
-                      </span>
-                      <span className="text-xl sm:text-2xl md:text-3xl text-gray-600">/</span>
-                      <span className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-gray-300">
-                        {formatNumber(nextBlindShown.bb)}
-                      </span>
-                    </>
-                  )}
-                </div>
-                {nextBlindShown.ante > 0 && (
-                  <div className="mt-2 sm:mt-3 text-center text-base sm:text-lg opacity-70">
-                    <span className="text-gray-500">{t('display.ante')} </span>
-                    <span className="font-mono text-gray-400 font-bold">
-                      {formatNumber(nextBlindShown.ante)}
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+          <TileBlinds
+            level={tournament.current_level}
+            blind={stats?.currentBlind}
+            nextBlind={nextBlindShown}
+            isBreak={breakNow}
+            nextIsBreak={breakNext}
+          />
 
           {/* Stats Grid - Medium Importance */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-            <div className="card p-4 sm:p-5 text-center">
-              <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-600 mb-2">{t('common.prizePool')}</div>
-              <div className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-gold-400 break-words">
-                {formatCurrency(stats?.totalPrizePool || 0)}
-              </div>
-              <div className="text-gray-600 text-xs sm:text-sm mt-1">
-                {t('common.buyIn')} • {formatCurrency(parseFloat(tournament.entry_price))}
-                {(tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko') && (
-                  <span className="block mt-1">
-                    {t(tournament.type === 'pko' ? 'display.startingBounty' : 'leaderboard.bounty')} • {formatCurrency(Math.ceil(parseFloat(tournament.entry_price) / 2))}
-                  </span>
-                )}
-                {tournament.type === 'pko' && tournament.leaderboard?.totalBountiesPaid > 0 && (
-                  <span className="block mt-1 text-gold-400">
-                    {t('display.bountiesPaid')} • {formatCurrency(tournament.leaderboard.totalBountiesPaid)}
-                  </span>
-                )}
-              </div>
-            </div>
-            <div className="card p-4 sm:p-5 text-center">
-              <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-600 mb-2">{t('common.players')}</div>
-              <div className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold">
-                <span className="text-gold-400">{stats?.activeEntries || 0}</span>
-                <span className="text-gray-600 mx-1">/</span>
-                <span className="text-gray-400">{stats?.totalEntries || 0}</span>
-              </div>
-            </div>
-            <div className="card p-4 sm:p-5 text-center">
-              <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-600 mb-2">{t('common.avgStack')}</div>
-              <div className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white break-words">
-                {formatNumber(stats?.averageStack || tournament.starting_stack)}
-                {stats?.currentBlind?.bb > 0 && (
-                  <span className="text-gold-400 text-xl sm:text-2xl md:text-3xl lg:text-4xl ml-1 sm:ml-2 block">
-                    ({Math.round((stats?.averageStack || tournament.starting_stack) / stats.currentBlind.bb)} BB)
-                  </span>
-                )}
-              </div>
-            </div>
+            <TilePrizePool prizePool={stats?.totalPrizePool || 0} entryPrice={tournament.entry_price}
+                           type={tournament.type} totalBountiesPaid={tournament.leaderboard?.totalBountiesPaid} />
+            <TilePlayers active={stats?.activeEntries || 0} total={stats?.totalEntries || 0} />
+            <TileStack averageStack={stats?.averageStack || tournament.starting_stack} bigBlind={stats?.currentBlind?.bb} />
           </div>
         </div>
 
