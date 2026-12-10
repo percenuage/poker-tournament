@@ -23,7 +23,7 @@ export default {
   'dashboard.create': 'Create Tournament',
   'dashboard.players': '{count} players',
   'dashboard.buyIn': '{amount} buy-in',
-  'dashboard.openDisplay': 'Open Display ↗',
+  'dashboard.openDisplay': 'Mode TV',
   'dashboard.confirmDelete': 'Are you sure you want to delete this tournament?',
   'dashboard.deleteFailed': 'Failed to delete tournament',
   'dashboard.footer': 'Poker Tournament Manager • Use /display/:id for player-facing screen',
@@ -141,7 +141,7 @@ export default {
 
   'game.back': '← Back',
   'game.backToDashboard': 'Back to Dashboard',
-  'game.openDisplay': 'Open Public Display ↗',
+  'game.openDisplay': 'Mode TV',
   'game.levelTimer': 'Level Timer',
   'game.breakMin': '{n} min break',
   'game.levelMin': '{n} min levels',

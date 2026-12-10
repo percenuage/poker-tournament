@@ -19,6 +19,7 @@ import ChipStack from '../components/ChipStack';
 import Leaderboard from '../components/Leaderboard';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
+import BadgeStatus from '../components/BadgeStatus';
 
 const STATUS_COLORS = {
   pending: 'badge-pending',
@@ -249,21 +250,14 @@ export default function GameManagement() {
       <header className="border-b border-white/5 bg-casino-black/50 sticky top-0 z-40 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <Link to="/host" className="text-gray-500 hover:text-gold-400 transition-colors">
+            <div className="flex items-center gap-4 min-w-0">
+              <Link to="/host" className="shrink-0 text-gray-500 hover:text-gold-400 transition-colors">
                 {t('game.back')}
               </Link>
-              <div>
-                <h1 className="font-display text-2xl font-bold text-white">
-                  {tournament.name}
-                </h1>
-                <div className="flex items-center gap-3 mt-1">
-                  <span className={`badge ${STATUS_COLORS[tournament.status]}`}>
-                    {t('status.' + tournament.status)}
-                  </span>
-                  <span className="text-gray-500 text-sm">{t('common.level', { n: tournament.current_level })}</span>
-                </div>
-              </div>
+              <h1 className="min-w-0 truncate font-display text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold gold-text">
+                {tournament.name}
+              </h1>
+              <BadgeStatus status={tournament.status} className="shrink-0" />
             </div>
 
             <div className="flex items-center gap-3">
@@ -334,17 +328,6 @@ export default function GameManagement() {
                   <div className="timer-display text-5xl font-bold text-gold-400">
                     {formatTime(tournament?.status === 'running' ? localTimeRemaining : (stats?.timeRemaining || 0))}
                   </div>
-                  <div className="text-gray-500 text-sm mt-1">
-                    {stats?.isBreak
-                      ? t('game.breakMin', { n: stats?.breakMinutes })
-                      : t('game.levelMin', { n: stats?.levelMinutes })}
-                  </div>
-
-                  {stats?.isBreak && (
-                    <div className="mt-4 p-3 bg-amber-900/30 border border-amber-500/30 rounded-lg text-amber-300">
-                      {t('game.breakNotice')}
-                    </div>
-                  )}
                 </div>
               </div>
 

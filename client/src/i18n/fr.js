@@ -23,7 +23,7 @@ export default {
   'dashboard.create': 'Créer un tournoi',
   'dashboard.players': '{count} joueurs',
   'dashboard.buyIn': '{amount} de buy-in',
-  'dashboard.openDisplay': 'Ouvrir l\'affichage ↗',
+  'dashboard.openDisplay': 'Mode TV',
   'dashboard.confirmDelete': 'Voulez-vous vraiment supprimer ce tournoi ?',
   'dashboard.deleteFailed': 'Échec de la suppression du tournoi',
   'dashboard.footer': 'Gestionnaire de tournois de poker • Utilisez /display/:id pour l\'écran destiné aux joueurs',
@@ -141,7 +141,7 @@ export default {
 
   'game.back': '← Retour',
   'game.backToDashboard': 'Retour au tableau de bord',
-  'game.openDisplay': 'Ouvrir l\'affichage public ↗',
+  'game.openDisplay': 'Mode TV',
   'game.levelTimer': 'Minuteur du niveau',
   'game.breakMin': 'Pause de {n} min',
   'game.levelMin': 'Niveaux de {n} min',

@@ -1,18 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { TrashIcon, ArrowTopRightOnSquareIcon, TvIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchTournaments, deleteTournament, formatCurrency, formatDateTime } from '../utils/api';
 import TournamentForm from '../components/TournamentForm';
 import { trackTournamentCreated } from '../utils/analytics';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
-
-const STATUS_COLORS = {
-  pending: 'badge-pending',
-  running: 'badge-running',
-  paused: 'badge-paused',
-  ended: 'badge-ended'
-};
+import BadgeStatus from "../components/BadgeStatus.jsx";
 
 export default function HostDashboard() {
   const [tournaments, setTournaments] = useState([]);
@@ -86,19 +81,15 @@ export default function HostDashboard() {
                   <span className="text-gray-400 text-sm">{user.displayName || user.email}</span>
                 </div>
               )}
-              <button
-                onClick={() => setShowForm(true)}
-                className="btn btn-gold"
-              >
-                + {t('dashboard.newTournament')}
-              </button>
               <LanguageSwitcher />
-              <button
-                onClick={signOut}
-                className="btn btn-outline"
-              >
-                {t('dashboard.logout')}
-              </button>
+              {token !== 'local' && (
+                <button
+                  onClick={signOut}
+                  className="btn btn-outline"
+                >
+                  {t('dashboard.logout')}
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -147,9 +138,7 @@ export default function HostDashboard() {
                       <h3 className="font-display text-xl text-white group-hover:text-gold-400 transition-colors">
                         {tournament.name}
                       </h3>
-                      <span className={`badge ${STATUS_COLORS[tournament.status]}`}>
-                        {t('status.' + tournament.status)}
-                      </span>
+                      <BadgeStatus status={tournament.status} />
                     </div>
 
                     <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-400">
@@ -183,15 +172,13 @@ export default function HostDashboard() {
                       onClick={(e) => e.stopPropagation()}
                       className="text-gray-500 hover:text-gold-400 transition-colors text-sm"
                     >
-                      {t('dashboard.openDisplay')}
+                      <TvIcon className="w-5 h-5" />
                     </Link>
                     <button
                       onClick={(e) => handleDelete(tournament.id, e)}
                       className="text-gray-600 hover:text-red-500 transition-colors"
                     >
-                      <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                      </svg>
+                      <TrashIcon className="w-5 h-5" />
                     </button>
                   </div>
                 </div>
@@ -199,6 +186,15 @@ export default function HostDashboard() {
             ))}
           </div>
         )}
+        <div className="flex items-center justify-center">
+          <button
+            onClick={() => setShowForm(true)}
+            className="btn btn-gold"
+          >
+            {t('dashboard.newTournament')}
+          </button>
+        </div>
+
       </main>
 
       {/* Footer */}
