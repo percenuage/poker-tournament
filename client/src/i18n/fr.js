@@ -59,6 +59,7 @@ export default {
   'common.prizePool': 'Cagnotte',
   'common.avgStack': 'Stack moyen',
   'common.startingStack': 'Stack de départ',
+  'common.totalStack': 'Jetons total',
   'common.blindStructure': 'Structure des blinds',
   'common.chipDistribution': 'Répartition des jetons',
   'common.current': 'Actuel',

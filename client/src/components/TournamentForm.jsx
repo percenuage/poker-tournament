@@ -452,27 +452,29 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
             <div>
-              <div className="text-gray-500 text-xs uppercase tracking-wider">{t('common.startingStack')}</div>
-              <div className="text-xl font-mono text-gold-400">{formatNumber(preview.startingStack)}</div>
+              <div className="text-gray-500 text-xs uppercase tracking-wider">{t('common.totalStack')}</div>
+              <div className="text-xl font-mono text-gold-400">{formatNumber(preview.startingStack * formData.max_players / 1000)}k</div>
             </div>
             <div>
               <div className="text-gray-500 text-xs uppercase tracking-wider">{t('common.prizePool')}</div>
-              <div className="text-xl font-mono text-emerald-400">{formatCurrency(preview.prizePool)}</div>
+              {(formData.type === 'ko' || formData.type === 'pko' || formData.type === 'mystery_ko') && (
+                  <div className="text-xl font-mono text-emerald-400">{formatCurrency(preview.prizePool / 2)}</div>
+              )}
+              {(formData.type === 'icm') && (
+                <div className="text-xl font-mono text-emerald-400">{formatCurrency(preview.prizePool)}</div>
+              )}
             </div>
-            <div>
-              <div className="text-gray-500 text-xs uppercase tracking-wider">{t('form.levelDuration')}</div>
-              <div className="text-xl font-mono text-white">{t('form.minutes', { n: preview.levelMinutes })}</div>
-            </div>
+            {(formData.type === 'ko' || formData.type === 'pko' || formData.type === 'mystery_ko') && (
+              <div>
+                <div className="text-gray-500 text-xs uppercase tracking-wider">{t('display.bountiesPaid')}</div>
+                <div className="text-xl font-mono text-emerald-400">{formatCurrency(preview.prizePool / 2)}</div>
+              </div>
+            )}
+
             <div>
               <div className="text-gray-500 text-xs uppercase tracking-wider">{t('form.estDuration')}</div>
               <div className="text-xl font-mono text-white">{preview.estimatedDuration}</div>
             </div>
-          </div>
-
-          {/* Chip Distribution */}
-          <div>
-            <div className="text-gray-500 text-xs uppercase tracking-wider mb-2">{t('common.chipDistribution')}</div>
-            <ChipStack distribution={preview.chipDistribution} />
           </div>
 
           {/* Blind structure */}

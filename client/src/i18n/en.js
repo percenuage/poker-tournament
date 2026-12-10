@@ -59,6 +59,7 @@ export default {
   'common.prizePool': 'Prize Pool',
   'common.avgStack': 'Average Stack',
   'common.startingStack': 'Starting Stack',
+  'common.totalStack': 'Total Stack',
   'common.blindStructure': 'Blind Structure',
   'common.chipDistribution': 'Chip Distribution',
   'common.current': 'Current',
