@@ -190,9 +190,9 @@ export default function PublicDisplay() {
       </header>
 
       {/* Main Content - Split Layout */}
-      <main className="max-w-[1920px] mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 min-h-[calc(100vh-140px)] sm:min-h-[calc(100vh-120px)] md:h-[calc(100vh-100px)] flex flex-col lg:flex-row gap-4 sm:gap-6">
+      <main className="max-w-[1920px] mx-auto px-4 sm:px-6 md:px-8 py-4 sm:py-6 min-h-[calc(100vh-140px)] sm:min-h-[calc(100vh-120px)] md:h-[calc(100vh-100px)] flex flex-col lg:flex-row gap-4">
         {/* Left Side - Main Content */}
-        <div className="flex-1 flex flex-col gap-4 sm:gap-6 lg:w-2/3">
+        <div className="flex-1 flex flex-col gap-4 lg:w-2/3">
           {/* Timer - Most Important */}
           <TileTimer time={localTimeRemaining} colorClass={timerColor} />
 
@@ -206,7 +206,7 @@ export default function PublicDisplay() {
           />
 
           {/* Stats Grid - Medium Importance */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <TilePrizePool prizePool={stats?.totalPrizePool || 0} entryPrice={tournament.entry_price}
                            type={tournament.type} totalBountiesPaid={tournament.leaderboard?.totalBountiesPaid} />
             <TilePlayers active={stats?.activeEntries || 0} total={stats?.totalEntries || 0} />
@@ -215,7 +215,7 @@ export default function PublicDisplay() {
         </div>
 
         {/* Right Side - Blinds Structure & Leaderboard */}
-        <div className="flex flex-col gap-4 sm:gap-6 lg:w-1/3">
+        <div className="flex flex-col gap-4 lg:w-1/3">
           {/* Leaderboard */}
           {tournament.leaderboard && (
             <Leaderboard

@@ -22,6 +22,8 @@ import LanguageSwitcher from '../components/LanguageSwitcher';
 import BadgeStatus from '../components/BadgeStatus';
 import BlindStructure from '../components/BlindStructure';
 import TournamentInfo from '../components/TournamentInfo';
+import KnockoutHistory from '../components/KnockoutHistory';
+
 
 const STATUS_COLORS = {
   pending: 'badge-pending',
@@ -297,9 +299,19 @@ export default function GameManagement() {
           </div>
         )}
 
-        <div className="grid lg:grid-cols-3 gap-6">
+        <div className="grid md:grid-cols-4 gap-2">
+          {/* Blind Structure */}
+            <div className="md:col-span-1 md:order-1 order-2">
+              <BlindStructure
+                levels={tournament.blindStructure.levels}
+                currentLevel={tournament.current_level}
+                breakFrequency={tournament.blindStructure.breakFrequency}
+                breakMinutes={tournament.blindStructure.breakMinutes}
+              />
+            </div>
+
           {/* Main Controls Column */}
-          <div className="lg:col-span-2 space-y-6">
+          <div className="md:col-span-2 space-y-2 md:order-2 order-1">
             {/* Tournament Status Card */}
             <div className="card p-6">
               <div className="grid md:grid-cols-2 gap-6">
@@ -413,7 +425,7 @@ export default function GameManagement() {
             </div>
 
             {/* Stats Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               <div className="card p-4 text-center">
                 <div className="text-xs uppercase tracking-wider text-gray-500">{t('game.activeTotal')}</div>
                 <div className="text-2xl font-mono mt-1">
@@ -507,162 +519,22 @@ export default function GameManagement() {
             </div>
           </div>
 
-          {/* Sidebar */}
-          <div className="space-y-6">
+          <div className="md:col-span-1 order-3 flex flex-col gap-2">
             {/* Leaderboard */}
-            {tournament.leaderboard && (
-              <Leaderboard
-                leaderboard={tournament.leaderboard}
-                tournamentStatus={tournament.status}
-                tournamentType={tournament.type}
-              />
-            )}
+            <Leaderboard
+              leaderboard={tournament.leaderboard}
+              tournamentStatus={tournament.status}
+              tournamentType={tournament.type}
+            />
 
-            {/* Actions Card */}
-            {tournament.status !== 'ended' && tournament.status !== 'pending' && (
-              <div className="card p-4">
-                <h3 className="font-display text-lg text-white mb-4">{t('game.quickActions')}</h3>
-                <div className="space-y-3">
-                  <button
-                    onClick={() => setShowKOModal(true)}
-                    disabled={activeEntries.length < 2}
-                    className="btn btn-outline w-full"
-                  >
-                    {t('game.recordKO')}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Recent KOs */}
-            {knockouts.length > 0 && (
-              <div className="card p-4">
-                <h3 className="font-display text-lg text-white mb-4">{t('game.recentKOs')}</h3>
-                <div className="space-y-2 max-h-60 overflow-y-auto">
-                  {knockouts.slice(0, 10).map(ko => {
-                    const bountyAmount = parseFloat(ko.bounty_amount) || 0;
-                    const isPKO = tournament.type === 'pko';
-                    const immediateReward = isPKO && bountyAmount > 0 ? Math.ceil(bountyAmount / 2) : bountyAmount;
-                    const bountyIncrease = isPKO && bountyAmount > 0 ? bountyAmount - immediateReward : 0;
-
-                    return (
-                      <div key={ko.id} className="p-2 bg-casino-black/50 rounded text-sm">
-                        <span className="text-emerald-400">{ko.eliminator_name}</span>
-                        <span className="text-gray-500"> {t('game.eliminatedVerb')} </span>
-                        <span className="text-red-400">{ko.eliminated_name}</span>
-                        {bountyAmount > 0 && (
-                          <div className="mt-1 flex flex-col gap-0.5">
-                            {isPKO ? (
-                              <>
-                                <span className="text-gold-400">
-                                  {t('game.collectedAmount', { amount: formatCurrency(immediateReward) })}
-                                </span>
-                                {bountyIncrease > 0 && (
-                                  <span className="text-amber-400 text-xs">
-                                    {t('game.bountyPlus', { amount: formatCurrency(bountyIncrease) })}
-                                  </span>
-                                )}
-                              </>
-                            ) : (
-                              <span className="text-gold-400">
-                                +{formatCurrency(bountyAmount)}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
+            {/*<div className="mt-2">*/}
+            <KnockoutHistory knockouts={knockouts} tournamentType={tournament.type}/>
 
             {/* Tournament Info */}
             <TournamentInfo tournament={tournament} />
-
-            {/* Blind Structure */}
-              {tournament.blindStructure?.levels && (
-                <BlindStructure
-                  levels={tournament.blindStructure.levels}
-                  currentLevel={tournament.current_level}
-                  breakFrequency={tournament.blindStructure.breakFrequency}
-                  breakMinutes={tournament.blindStructure.breakMinutes}
-                />
-              )}
           </div>
         </div>
       </main>
-
-      {/* KO Modal */}
-      {showKOModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="card max-w-md w-full p-6">
-            <h2 className="font-display text-2xl gold-text mb-6">{t('game.recordKOTitle')}</h2>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">
-                  {t('game.winner')}
-                </label>
-                <select
-                  value={koEliminator}
-                  onChange={(e) => setKoEliminator(e.target.value)}
-                  className="select"
-                >
-                  <option value="">{t('game.selectPlayer')}</option>
-                  {activeEntries
-                    .filter(e => e.id.toString() !== koEliminated)
-                    .map(entry => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.player_name} {entry.entry_number > 1 ? `(#${entry.entry_number})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">
-                  {t('game.eliminatedPlayer')}
-                </label>
-                <select
-                  value={koEliminated}
-                  onChange={(e) => setKoEliminated(e.target.value)}
-                  className="select"
-                >
-                  <option value="">{t('game.selectPlayer')}</option>
-                  {activeEntries
-                    .filter(e => e.id.toString() !== koEliminator)
-                    .map(entry => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.player_name} {entry.entry_number > 1 ? `(#${entry.entry_number})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex gap-4 mt-6">
-              <button
-                onClick={() => {
-                  setShowKOModal(false);
-                  setKoEliminator('');
-                  setKoEliminated('');
-                }}
-                className="btn btn-outline flex-1"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={handleRecordKO}
-                disabled={actionLoading || !koEliminator || !koEliminated}
-                className="btn btn-gold flex-1"
-              >
-                {t('game.confirmKO')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
