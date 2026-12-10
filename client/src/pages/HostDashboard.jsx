@@ -8,6 +8,7 @@ import { trackTournamentCreated } from '../utils/analytics';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
 import BadgeStatus from "../components/BadgeStatus.jsx";
+import TournamentList from '../components/TournamentList';
 
 export default function HostDashboard() {
   const [tournaments, setTournaments] = useState([]);
@@ -95,7 +96,7 @@ export default function HostDashboard() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-6 pt-4">
         {/* Create Tournament Modal */}
         {showForm && (
           <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
@@ -111,82 +112,14 @@ export default function HostDashboard() {
         )}
 
         {/* Tournament List */}
-        {loading ? (
-          <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-2 border-gold-500 border-t-transparent rounded-full animate-spin" />
-          </div>
-        ) : tournaments.length === 0 ? (
-          <div className="text-center py-20">
-            <div className="text-6xl mb-4">🎰</div>
-            <h2 className="text-2xl font-display text-gray-400 mb-2">{t('dashboard.emptyTitle')}</h2>
-            <p className="text-gray-600 mb-6">{t('dashboard.emptyText')}</p>
-            <button onClick={() => setShowForm(true)} className="btn btn-gold">
-              {t('dashboard.create')}
-            </button>
-          </div>
-        ) : (
-          <div className="grid gap-4">
-            {tournaments.map(tournament => (
-              <Link
-                key={tournament.id}
-                to={`/host/game/${tournament.id}`}
-                className="card card-hover p-5 block group"
-              >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="font-display text-xl text-white group-hover:text-gold-400 transition-colors">
-                        {tournament.name}
-                      </h3>
-                      <BadgeStatus status={tournament.status} />
-                    </div>
+        <TournamentList
+          tournaments={tournaments}
+          loading={loading}
+          onCreate={() => setShowForm(true)}
+          onDelete={handleDelete}
+        />
 
-                    <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm text-gray-400">
-                      <span className="flex items-center gap-1">
-                        <span className="text-gold-500">♦</span>
-                        {t('type.' + tournament.type)}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="text-gold-500">👥</span>
-                        {t('dashboard.players', { count: tournament.max_players })}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="text-gold-500">💰</span>
-                        {t('dashboard.buyIn', { amount: formatCurrency(tournament.entry_price) })}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="text-gold-500">⏱</span>
-                        {t('form.minutes', { n: tournament.level_minutes })}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <span className="text-gray-600">📅</span>
-                        {formatDateTime(tournament.created_at)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    <Link
-                      to={`/display/${tournament.id}`}
-                      target="_blank"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-gray-500 hover:text-gold-400 transition-colors text-sm"
-                    >
-                      <TvIcon className="w-5 h-5" />
-                    </Link>
-                    <button
-                      onClick={(e) => handleDelete(tournament.id, e)}
-                      className="text-gray-600 hover:text-red-500 transition-colors"
-                    >
-                      <TrashIcon className="w-5 h-5" />
-                    </button>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
-        <div className="flex items-center justify-center">
+        <div className="flex items-center justify-center my-6">
           <button
             onClick={() => setShowForm(true)}
             className="btn btn-gold"
@@ -194,7 +127,6 @@ export default function HostDashboard() {
             {t('dashboard.newTournament')}
           </button>
         </div>
-
       </main>
 
       {/* Footer */}
