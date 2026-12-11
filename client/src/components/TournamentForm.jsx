@@ -13,12 +13,19 @@ const TYPES = [
 const START_SB_OPTIONS = [5, 10, 25, 50, 100];
 const STARTING_STACK_OPTIONS = [5000, 10000, 15000, 20000, 30000];
 const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
+const BLIND_SPEED_OPTIONS = ['slow', 'medium', 'fast'];
 
 const ICM_PAYOUT_STRUCTURES = [
   { value: 'standard', text: '50 / 30 / 20' },
   { value: 'two_places', text: '60 / 40' },
   { value: 'winner_takes_all', key: 'form.struct.winner_takes_all' }
 ];
+
+// Tableaux des structures prédéfinies (pour la note explicative)
+const PRESET_TABLES = {
+  standard: [50, 30, 20],
+  two_places: [60, 40]
+};
 
 // Répartition personnalisée xx:yy[:zz...] : 2 à 10 nombres de 1 à 99, somme = 100
 const parseCustomPayout = (value) => {
@@ -37,12 +44,6 @@ const selectedClass = (selected) => `
     : 'border-white/10 hover:border-white/30 text-gray-300'}
 `;
 
-// Tableaux des structures prédéfinies (pour la note explicative)
-const PRESET_TABLES = {
-  standard: [50, 30, 20],
-  two_places: [60, 40]
-};
-
 export default function TournamentForm({ onCreated, onCancel, token }) {
   const { t, lang } = useLanguage();
   const [formData, setFormData] = useState({
@@ -58,7 +59,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     break_minutes: 10,
     starting_stack: 10000,
     bba_start_level: 0,
-    icm_payout_structure: 'standard',
+    blind_speed: 'medium',
+    icm_payout_structure: 'winner_takes_all',
     custom_payout: ''
   });
 
@@ -80,7 +82,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           level_minutes: formData.level_minutes,
           break_minutes: formData.break_minutes,
           starting_stack: formData.starting_stack,
-          bba_start_level: formData.bba_start_level
+          bba_start_level: formData.bba_start_level,
+          blind_speed: formData.blind_speed,
         });
         setPreview(data);
       } catch (err) {
@@ -89,7 +92,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     };
 
     fetchPreview();
-  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.starting_stack, formData.bba_start_level]);
+  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.starting_stack, formData.bba_start_level, formData.blind_speed]);
 
   // BBA : du niveau 3 jusqu'à 2/3 du nombre de niveaux (arrondi inférieur), ou désactivé
   const levelCountValue = parseInt(formData.level_count) || 12;
@@ -281,6 +284,61 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       </div>
 
+      {/* ICM Distribution Settings - show for ICM, KO, and PKO tournaments */}
+      {(formData.type === 'icm' || formData.type === 'ko' || formData.type === 'pko') && (
+        <>
+          {/* ICM Payout Structure */}
+          <div>
+            <label className="block text-sm font-medium text-gray-400 mb-2">
+              {t('form.payoutStructure')}
+            </label>
+            <div className="grid grid-cols-4 gap-2">
+              {ICM_PAYOUT_STRUCTURES.map(option => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setFormData(prev => ({ ...prev, icm_payout_structure: option.value, custom_payout: '' }))}
+                  className={selectedClass(!customActive && formData.icm_payout_structure === option.value)}
+                >
+                  <div className="font-semibold text-sm font-mono">{option.key ? t(option.key) : option.text}</div>
+                </button>
+              ))}
+              <input
+                type="text"
+                value={formData.custom_payout}
+                onChange={(e) => updateField('custom_payout', e.target.value)}
+                placeholder="xx:yy:zz"
+                className={`input py-2 font-mono text-center ${
+                  !customActive ? '' : customValid ? 'border-gold-500 bg-gold-500/10 text-gold-400' : 'border-red-500 text-red-300'
+                }`}
+              />
+            </div>
+            {customActive && !customValid && (
+              <p className="text-xs text-red-400 mt-1">{t('form.customInvalid')}</p>
+            )}
+            <p className="text-xs text-gray-500 mt-1 truncate">{payoutNote()}</p>
+          </div>
+        </>
+      )}
+
+      {/* Starting stack */}
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-2">
+          {t('common.startingStack')}
+        </label>
+        <div className="grid grid-cols-5 gap-2">
+          {STARTING_STACK_OPTIONS.map(stack => (
+            <button
+              key={stack}
+              type="button"
+              onClick={() => updateField('starting_stack', stack)}
+              className={selectedClass(formData.starting_stack === stack)}
+            >
+              <div className="font-semibold text-sm font-mono">{stack / 1000}k</div>
+            </button>
+          ))}
+        </div>
+      </div>
 
       {/* Starting SB */}
       <div>
@@ -339,6 +397,25 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       </div>
 
+      {/* Starting stack */}
+      <div>
+        <label className="block text-sm font-medium text-gray-400 mb-2">
+          {t('form.blindSpeed')}
+        </label>
+        <div className="grid grid-cols-5 gap-2">
+          {BLIND_SPEED_OPTIONS.map(speed => (
+            <button
+              key={speed}
+              type="button"
+              onClick={() => updateField('blind_speed', speed)}
+              className={selectedClass(formData.blind_speed === speed)}
+            >
+              <div className="font-semibold text-sm font-mono capitalize">{speed}</div>
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Number of levels, break interval and BBA start level */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div>
@@ -385,61 +462,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       </div>
 
-      {/* ICM Distribution Settings - show for ICM, KO, and PKO tournaments */}
-      {(formData.type === 'icm' || formData.type === 'ko' || formData.type === 'pko') && (
-        <>
-          {/* ICM Payout Structure */}
-          <div>
-            <label className="block text-sm font-medium text-gray-400 mb-2">
-              {t('form.payoutStructure')}
-            </label>
-            <div className="grid grid-cols-4 gap-2">
-              {ICM_PAYOUT_STRUCTURES.map(option => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, icm_payout_structure: option.value, custom_payout: '' }))}
-                  className={selectedClass(!customActive && formData.icm_payout_structure === option.value)}
-                >
-                  <div className="font-semibold text-sm font-mono">{option.key ? t(option.key) : option.text}</div>
-                </button>
-              ))}
-              <input
-                type="text"
-                value={formData.custom_payout}
-                onChange={(e) => updateField('custom_payout', e.target.value)}
-                placeholder="xx:yy:zz"
-                className={`input py-2 font-mono text-center ${
-                  !customActive ? '' : customValid ? 'border-gold-500 bg-gold-500/10 text-gold-400' : 'border-red-500 text-red-300'
-                }`}
-              />
-            </div>
-            {customActive && !customValid && (
-              <p className="text-xs text-red-400 mt-1">{t('form.customInvalid')}</p>
-            )}
-            <p className="text-xs text-gray-500 mt-1 truncate">{payoutNote()}</p>
-          </div>
-        </>
-      )}
 
-      {/* Starting stack */}
-      <div>
-        <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('common.startingStack')}
-        </label>
-        <div className="grid grid-cols-5 gap-2">
-          {STARTING_STACK_OPTIONS.map(stack => (
-            <button
-              key={stack}
-              type="button"
-              onClick={() => updateField('starting_stack', stack)}
-              className={selectedClass(formData.starting_stack === stack)}
-            >
-              <div className="font-semibold text-sm font-mono">{stack / 1000}k</div>
-            </button>
-          ))}
-        </div>
-      </div>
 
       {/* Preview Section */}
       {!preview ? (

@@ -31,10 +31,19 @@ export default function TournamentList({ tournaments, loading, onCreate, onDelet
   }
 
   return (
-    <div className="grid gap-2">
-      {tournaments.map(tournament => (
-        <TournamentItem key={tournament.id} tournament={tournament} onDelete={onDelete} />
-      ))}
-    </div>
+    <>
+      <div className="grid gap-2">
+        {tournaments.map(tournament => (
+          <TournamentItem key={tournament.id} tournament={tournament} onDelete={onDelete} />
+        ))}
+      </div>
+      <div className="flex items-center justify-center my-6">
+        <button onClick={onCreate} disabled={creating} className="btn btn-gold">
+          {t('dashboard.newTournament')}
+        </button>
+      </div>
+    </>
+
+
   );
 }

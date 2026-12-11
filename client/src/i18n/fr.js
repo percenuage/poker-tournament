@@ -105,6 +105,7 @@ export default {
   'form.bbaDisabled': 'Désactivé',
   'form.breakEvery': 'Pause tous les N niveaux',
   'form.breakDuration': 'Durée de la pause',
+  'form.blindSpeed': 'Vitesse de blind',
   'form.duration': 'Durée',
   'form.creating': 'Création...',
   'form.submit': 'Créer le tournoi',

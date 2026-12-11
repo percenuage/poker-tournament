@@ -116,15 +116,6 @@ export default function HostDashboard() {
           onCreate={() => setShowForm(true)}
           onDelete={handleDelete}
         />
-
-        <div className="flex items-center justify-center my-6">
-          <button
-            onClick={() => setShowForm(true)}
-            className="btn btn-gold"
-          >
-            {t('dashboard.newTournament')}
-          </button>
-        </div>
       </main>
 
       {/* Footer */}

@@ -23,6 +23,7 @@ import BadgeStatus from '../components/BadgeStatus';
 import BlindStructure from '../components/BlindStructure';
 import TournamentInfo from '../components/TournamentInfo';
 import KnockoutHistory from '../components/KnockoutHistory';
+import KnockoutAction from '../components/KnockoutAction';
 
 
 const STATUS_COLORS = {
@@ -520,21 +521,91 @@ export default function GameManagement() {
           </div>
 
           <div className="md:col-span-1 order-3 flex flex-col gap-2">
-            {/* Leaderboard */}
             <Leaderboard
               leaderboard={tournament.leaderboard}
               tournamentStatus={tournament.status}
               tournamentType={tournament.type}
             />
 
-            {/*<div className="mt-2">*/}
+            <KnockoutAction tournamentStatus={tournament.status} activeEntries={activeEntries} onClick={() => setShowKOModal(true)} />
+
             <KnockoutHistory knockouts={knockouts} tournamentType={tournament.type}/>
 
-            {/* Tournament Info */}
             <TournamentInfo tournament={tournament} />
           </div>
         </div>
       </main>
+
+      {/* KO Modal */}
+      {showKOModal && (
+        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="card max-w-md w-full p-6">
+            <h2 className="font-display text-2xl gold-text mb-6">{t('game.recordKOTitle')}</h2>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">
+                  {t('game.winner')}
+                </label>
+                <select
+                  value={koEliminator}
+                  onChange={(e) => setKoEliminator(e.target.value)}
+                  className="select"
+                >
+                  <option value="">{t('game.selectPlayer')}</option>
+                  {activeEntries
+                    .filter(e => e.id.toString() !== koEliminated)
+                    .map(entry => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.player_name} {entry.entry_number > 1 ? `(#${entry.entry_number})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-400 mb-2">
+                  {t('game.eliminatedPlayer')}
+                </label>
+                <select
+                  value={koEliminated}
+                  onChange={(e) => setKoEliminated(e.target.value)}
+                  className="select"
+                >
+                  <option value="">{t('game.selectPlayer')}</option>
+                  {activeEntries
+                    .filter(e => e.id.toString() !== koEliminator)
+                    .map(entry => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.player_name} {entry.entry_number > 1 ? `(#${entry.entry_number})` : ''}
+                      </option>
+                    ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex gap-4 mt-6">
+              <button
+                onClick={() => {
+                  setShowKOModal(false);
+                  setKoEliminator('');
+                  setKoEliminated('');
+                }}
+                className="btn btn-outline flex-1"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                onClick={handleRecordKO}
+                disabled={actionLoading || !koEliminator || !koEliminated}
+                className="btn btn-gold flex-1"
+              >
+                {t('game.confirmKO')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

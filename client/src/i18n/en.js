@@ -105,6 +105,7 @@ export default {
   'form.bbaDisabled': 'Disabled',
   'form.breakEvery': 'Break every N levels',
   'form.breakDuration': 'Break duration',
+  'form.blindSpeed': 'Blind speed',
   'form.duration': 'Duration',
   'form.creating': 'Creating...',
   'form.submit': 'Create Tournament',
