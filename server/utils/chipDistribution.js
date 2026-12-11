@@ -157,7 +157,7 @@ export function calculateChipDistribution(startingStack, numPlayers, blindStruct
   const baseUnit = getChipBaseUnit();
 
   // Calculate total possible entries (initial entries + reentries)
-  const maxPossibleEntries = numPlayers * (maxReentries + 1);
+  const maxPossibleEntries = numPlayers + maxReentries;
 
   // Step 1: Calculate max chips per entry for each denomination
   const maxChipsPerEntry = {};
