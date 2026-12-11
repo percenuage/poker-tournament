@@ -1,13 +1,4 @@
-// Chip set configuration
-export const CHIP_SET = {
-  5: 0,
-  10: 0,
-  25: 75,
-  100: 75,
-  500: 75,
-  1000: 75,
-  5000: 0,
-};
+import { CHIP_SET } from './parameters.js'
 
 // Get available chip denominations sorted in descending order
 function getAvailableDenominations() {

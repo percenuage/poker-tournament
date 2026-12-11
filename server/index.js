@@ -7,6 +7,11 @@ import { dirname, join } from 'path';
 import { calculateChipDistribution } from './utils/chipDistribution.js';
 import { calculateBountyAmount, getBountyAsInteger } from './utils/bountyCalculation.js';
 import { verifyToken, verifyTournamentOwner } from './middleware/auth.js';
+import {
+  DEFAULT, START_SB_OPTIONS, CHIP_SET,
+  BLIND_SPEED_OPTIONS, MAX_LEVEL_COUNT,
+  LEVEL_MINUTES_OPTIONS, BLIND_TABLES, PAYOUT_TABLES
+} from './utils/parameters.js'
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -24,9 +29,6 @@ const pool = new Pool({
 
 // Make pool available to middleware
 app.set('db', pool);
-
-// Import chip set configuration (also exported from chipDistribution.js)
-import { CHIP_SET } from './utils/chipDistribution.js';
 
 // Get available chip denominations sorted in descending order
 function getAvailableDenominations() {
@@ -53,105 +55,44 @@ function getChipBaseUnit() {
   return result;
 }
 
-// Round a blind value to the nearest valid value based on available chip denominations
-// This ensures blinds can be paid with the available chips
-function roundToValidBlind(value) {
-  if (value === 0) return 0;
-
-  const denominations = getAvailableDenominations();
-  const baseUnit = getChipBaseUnit();
-  const smallestDenom = Math.min(...denominations);
-
-  // Start with rounding to the base unit (e.g., if chips are 5, 25, then base unit is 5)
-  let rounded = Math.round(value / baseUnit) * baseUnit;
-
-  // Try to round to a "nicer" number that's a multiple of larger denominations
-  // This makes blinds more practical (e.g., prefer 25/50 over 23/46)
-  // Sort denominations in descending order once
-  const sortedDenoms = [...denominations].sort((a, b) => b - a);
-
-  for (const denom of sortedDenoms) {
-    if (denom <= value) {
-      // Check if rounding to a multiple of this denomination gets us closer
-      const lowerMultiple = Math.floor(value / denom) * denom;
-      const upperMultiple = Math.ceil(value / denom) * denom;
-
-      // Choose the multiple that's closer to the original value
-      const candidate = (value - lowerMultiple < upperMultiple - value) ? lowerMultiple : upperMultiple;
-
-      // Use this candidate if it's within a reasonable range (within 20% of original)
-      if (Math.abs(candidate - value) / value <= 0.2) {
-        rounded = candidate;
-        break;
-      }
-    }
-  }
-
-  // Ensure we don't go below the smallest denomination
-  if (rounded > 0 && rounded < smallestDenom) {
-    rounded = smallestDenom;
-  }
-
-  return Math.floor(rounded);
+function getSbSequence(startSb, speed, levelCount) {
+  const bySpeed = BLIND_TABLES[startSb] ?? BLIND_TABLES[DEFAULT.START_SB];
+  const table = bySpeed[speed] ?? bySpeed[DEFAULT.BLIND_SPEED];
+  return table.slice(0, Math.min(levelCount, MAX_LEVEL_COUNT));
 }
 
-// Floor a value to 2 significant digits (e.g., 1234 -> 1200, 123 -> 120, 31 -> 30)
-// Ensures the last digit is always 0 (multiples of 10)
-// DEPRECATED: Use roundToValidBlind instead for chip-aware rounding
-function floorTo2SignificantDigits(value) {
-  if (value === 0) return 0;
-  if (value < 1) return Math.floor(value * 100) / 100;
-
-  const magnitude = Math.pow(10, Math.floor(Math.log10(value)));
-  const normalized = value / magnitude;
-  const floored = Math.floor(normalized * 10) / 10;
-  let result = floored * magnitude;
-
-  // Ensure result is a multiple of 10 for values >= 10
-  // This ensures 31 -> 30, not 31
-  if (result >= 10) {
-    result = Math.floor(result / 10) * 10;
-  }
-
-  return Math.floor(result);
-}
-
-// Structure des blinds : règles fixes. Seuls la SB de départ, le nombre de niveaux et la durée sont réglables.
-const DEFAULT_START_SB = 25;
-const DEFAULT_LEVEL_COUNT = 12;
-const DEFAULT_LEVEL_MINUTES = 20;
-const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
-const BLIND_GROWTH = 1.5;      // chaque niveau : SB x 1,5, arrondie aux valeurs de jetons
-const DEFAULT_BREAK_EVERY = 3; // pause tous les N niveaux (par défaut : après les niveaux 3, 6, 9...)
-const DEFAULT_BREAK_MINUTES = 10;
-
-// Valeurs saisies pour la structure, avec valeurs par défaut
 function normalizeBlindSettings(body = {}) {
-  const startSb = parseInt(body.start_sb) || DEFAULT_START_SB;
-  const levelCount = Math.min(50, Math.max(1, parseInt(body.level_count) || DEFAULT_LEVEL_COUNT));
-  const breakEvery = Math.min(20, Math.max(1, parseInt(body.break_every) || DEFAULT_BREAK_EVERY));
+  const startSbInput = parseInt(body.start_sb);
+  const startSb = START_SB_OPTIONS.includes(startSbInput) ? startSbInput : DEFAULT.START_SB;
+  const levelCount = Math.min(MAX_LEVEL_COUNT, Math.max(1, parseInt(body.level_count) || DEFAULT.LEVEL_COUNT));
+  const breakEvery = Math.min(20, Math.max(1, parseInt(body.break_every) || DEFAULT.BREAK_EVERY));
   const minutes = parseInt(body.level_minutes);
-  const levelMinutes = LEVEL_MINUTES_OPTIONS.includes(minutes) ? minutes : DEFAULT_LEVEL_MINUTES;
+  const levelMinutes = LEVEL_MINUTES_OPTIONS.includes(minutes) ? minutes : DEFAULT.LEVEL_MINUTES;
   const breakMinutesInput = parseInt(body.break_minutes);
-  const breakMinutes = LEVEL_MINUTES_OPTIONS.includes(breakMinutesInput) ? breakMinutesInput : DEFAULT_BREAK_MINUTES;
-  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes };
+  const breakMinutes = LEVEL_MINUTES_OPTIONS.includes(breakMinutesInput) ? breakMinutesInput : DEFAULT.BREAK_MINUTES;
+  const bbaStartLevel = parseInt(body.bba_start_level) >=0 ? parseInt(body.bba_start_level) : DEFAULT.BBA_START_LEVEL;
+  const blindSpeed = BLIND_SPEED_OPTIONS.includes(body.blind_speed) ? body.blind_speed : DEFAULT.BLIND_SPEED;
+  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed };
 }
 
-function generateBlindStructure({ startSb = DEFAULT_START_SB, levelCount = DEFAULT_LEVEL_COUNT, levelMinutes = DEFAULT_LEVEL_MINUTES, breakEvery = DEFAULT_BREAK_EVERY, breakMinutes = DEFAULT_BREAK_MINUTES, bbaStartLevel = 6 } = {}) {
-  const levels = [];
-  const baseUnit = getChipBaseUnit();
-  let sb = roundToValidBlind(startSb);
+function generateBlindStructure({
+  startSb = DEFAULT.START_SB,
+  levelCount = DEFAULT.LEVEL_COUNT,
+  blindSpeed = DEFAULT.BLIND_SPEED,
+  levelMinutes = DEFAULT.LEVEL_MINUTES,
+  breakEvery = DEFAULT.BREAK_EVERY,
+  breakMinutes = DEFAULT.BREAK_MINUTES,
+  bbaStartLevel = DEFAULT.BBA_START_LEVEL,
+} = {}) {
+  const sbs = getSbSequence(startSb, blindSpeed, levelCount);
 
-  for (let level = 1; level <= levelCount; level++) {
-    if (level > 1) {
-      const grown = roundToValidBlind(sb * BLIND_GROWTH);
-      sb = grown > sb ? grown : sb + baseUnit; // toujours strictement croissant
-    }
+  const levels = sbs.map((sb, index) => {
+    const level = index + 1;
     const bb = sb * 2;
     // BBA : l'ante est égale à la big blind à partir du niveau choisi
     const ante = bbaStartLevel > 0 && level >= bbaStartLevel ? bb : 0;
-    levels.push({ sb, bb, ante });
-  }
+    return { sb, bb, ante };
+  });
 
   return { levels, levelMinutes, breakFrequency: breakEvery, breakMinutes };
 }
@@ -165,6 +106,7 @@ function buildStructure(tournament) {
   return generateBlindStructure({
     startSb: tournament.start_sb,
     levelCount: tournament.level_count,
+    blindSpeed: tournament.blind_speed,
     levelMinutes: tournament.level_minutes,
     breakEvery: tournament.break_every,
     breakMinutes: tournament.break_minutes,
@@ -217,12 +159,6 @@ function calculateStartingStack(maxPlayers, maxReentries = 0) {
   const smallestDenom = Math.min(...Object.keys(CHIP_SET).map(Number));
   return Math.max(smallestDenom, finalStack);
 }
-
-// Tableaux de gains : la structure fixe le nombre de places payées
-const PAYOUT_TABLES = {
-  standard: [50, 30, 20], // 50 / 30 / 20
-  two_places: [60, 40]    // 60 / 40
-};
 
 // Calculate ICM payout distribution
 // Returns an array of prize amounts for each position (1st, 2nd, 3rd, etc.)
@@ -311,6 +247,13 @@ function calculateMinChipsForAmount(amount, denominations) {
   }
 
   return chips;
+}
+
+// Temps de jeu réel : niveaux + pauses, au format HHhmm (ex: 3h30)
+function formatPlaytime(structure) {
+  const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
+  const totalMinutes = structure.levels.length * structure.levelMinutes + breaks * structure.breakMinutes;
+  return `${Math.floor(totalMinutes / 60)}h${String(totalMinutes % 60).padStart(2, '0')}`;
 }
 
 // Initialize database
@@ -482,6 +425,13 @@ async function initDB() {
           WHERE table_name = 'entries' AND column_name = 'current_bounty'
         ) THEN
           ALTER TABLE entries ADD COLUMN current_bounty DECIMAL(10,2) DEFAULT 0;
+        END IF;
+        
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'blind_speed'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN blind_speed VARCHAR(20) NOT NULL DEFAULT 'medium';
         END IF;
       END \$\$;
   
@@ -1165,15 +1115,15 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
     const userId = req.user.uid;
 
     const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, max_reentries || 0);
-    const { startSb, levelCount, levelMinutes, breakEvery, breakMinutes } = normalizeBlindSettings(req.body);
+    const { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed } = normalizeBlindSettings(req.body);
     const bbaStart = bba_start_level ?? 6; // Default to level 6; 0 = disabled
     const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
 
     const result = await pool.query(
-      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every, break_minutes)
-       VALUES ($1, 'normal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every, break_minutes, blind_speed)
+       VALUES ($1, 'normal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING *`,
-      [name, max_players, max_reentries, type, entry_price, startingStack, bbaStart, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery, breakMinutes]
+      [name, max_players, max_reentries, type, entry_price, startingStack, bbaStart, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed]
     );
 
     res.json(result.rows[0]);
@@ -1183,20 +1133,13 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
   }
 });
 
-// Temps de jeu réel : niveaux + pauses, au format HHhmm (ex: 3h30)
-function formatPlaytime(structure) {
-  const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
-  const totalMinutes = structure.levels.length * structure.levelMinutes + breaks * structure.breakMinutes;
-  return `${Math.floor(totalMinutes / 60)}h${String(totalMinutes % 60).padStart(2, '0')}`;
-}
-
 // Get tournament config preview
 app.post('/api/tournaments/preview', (req, res) => {
-  const { max_players, max_reentries, entry_price, bba_start_level } = req.body;
+  const { max_players, max_reentries, entry_price, bba_start_level, blind_speed } = req.body;
 
   const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, max_reentries || 0);
   const settings = normalizeBlindSettings(req.body);
-  const structure = generateBlindStructure({ ...settings, bbaStartLevel: bba_start_level ?? 6 });
+  const structure = generateBlindStructure({ ...settings });
   const chipDistribution = calculateChipDistribution(startingStack, max_players, structure, max_reentries || 0);
 
   // Calculate max possible entries for prize pool
