@@ -2,6 +2,11 @@
 
 A full-stack web application for managing home poker tournaments with a host dashboard and player-facing display.
 
+## TODO
+- Fixer le recave des noms et summary
+- Faire une meilleure liste des joueurs
+- Vérifier le re-cave
+
 ## Features
 
 ### Host Dashboard (`/host`)
