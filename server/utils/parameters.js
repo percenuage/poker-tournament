@@ -6,6 +6,7 @@ export const DEFAULT = {
   BREAK_EVERY: 3,
   BREAK_MINUTES: 10,
   BBA_START_LEVEL: 0,
+  MAX_RECAVE: 0,
 }
 
 export const START_SB_OPTIONS = [5, 10, 25, 50, 100];

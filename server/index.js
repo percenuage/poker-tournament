@@ -73,7 +73,7 @@ function normalizeBlindSettings(body = {}) {
   const breakMinutes = LEVEL_MINUTES_OPTIONS.includes(breakMinutesInput) ? breakMinutesInput : DEFAULT.BREAK_MINUTES;
   const bbaStartLevel = parseInt(body.bba_start_level) >=0 ? parseInt(body.bba_start_level) : DEFAULT.BBA_START_LEVEL;
   const blindSpeed = BLIND_SPEED_OPTIONS.includes(body.blind_speed) ? body.blind_speed : DEFAULT.BLIND_SPEED;
-  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed };
+  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed, bbaStartLevel };
 }
 
 function generateBlindStructure({
@@ -117,9 +117,9 @@ function buildStructure(tournament) {
 
 // Calculate maximum achievable starting stack based on chip availability
 // This calculates what we can actually distribute given chip constraints
-function calculateMaxAchievableStack(maxPlayers, maxReentries = 0) {
+function calculateMaxAchievableStack(maxPlayers, maxRecave = DEFAULT.MAX_RECAVE) {
   const denominations = getAvailableDenominations().sort((a, b) => b - a);
-  const maxPossibleEntries = maxPlayers * (maxReentries + 1);
+  const maxPossibleEntries = maxPlayers + maxRecave;
 
   // Calculate maximum chips available per entry for each denomination
   let maxStack = 0;
@@ -136,16 +136,16 @@ function calculateMaxAchievableStack(maxPlayers, maxReentries = 0) {
 
 // Calculate starting stack based on players and reentries
 // Now uses achievable stack calculation to ensure it's actually distributable
-function calculateStartingStack(maxPlayers, maxReentries = 0) {
+function calculateStartingStack(maxPlayers, maxRecave = DEFAULT.MAX_RECAVE) {
   // Calculate maximum achievable stack given chip constraints
-  const maxAchievableStack = calculateMaxAchievableStack(maxPlayers, maxReentries);
+  const maxAchievableStack = calculateMaxAchievableStack(maxPlayers, maxRecave);
 
   // Also calculate theoretical maximum based on total chip value
   const totalChipValue = Object.entries(CHIP_SET).reduce((sum, [value, count]) => {
     return sum + (parseInt(value) * count);
   }, 0);
 
-  const maxPossibleEntries = maxPlayers * (maxReentries + 1);
+  const maxPossibleEntries = maxPlayers + maxRecave;
   const theoreticalPerEntry = Math.floor(totalChipValue / maxPossibleEntries);
 
   // Use the minimum of achievable and theoretical
@@ -255,6 +255,20 @@ function formatPlaytime(structure) {
   const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
   const totalMinutes = structure.levels.length * structure.levelMinutes + breaks * structure.breakMinutes;
   return `${Math.floor(totalMinutes / 60)}h${String(totalMinutes % 60).padStart(2, '0')}`;
+}
+
+const normalizeName = (name) => String(name || '').trim().toLowerCase();
+
+// Joueurs distincts et recaves utilisées (une recave = une entrée avec entry_number > 1)
+function getEntryCounts(entries) {
+  const playersCount = new Set(entries.map(e => normalizeName(e.player_name))).size;
+  const recavesUsed = entries.filter(e => e.entry_number > 1).length;
+  return { playersCount, recavesUsed };
+}
+
+// Prime de départ d'une entrée (PKO uniquement)
+function getInitialBounty(tournament) {
+  return tournament.type === 'pko' ? Math.ceil(parseFloat(tournament.entry_price) / 2) : 0;
 }
 
 // Initialize database
@@ -433,6 +447,14 @@ async function initDB() {
           WHERE table_name = 'tournaments' AND column_name = 'blind_speed'
         ) THEN
           ALTER TABLE tournaments ADD COLUMN blind_speed VARCHAR(20) NOT NULL DEFAULT 'medium';
+        END IF;
+        
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'max_recave'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN max_recave INTEGER NOT NULL DEFAULT 1;
+          UPDATE tournaments SET max_recave = max_players * max_reentries;
         END IF;
       END \$\$;
   
@@ -651,7 +673,7 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
       tournament.starting_stack,
       tournament.max_players,
       structure,
-      tournament.max_reentries || 0
+      tournament.max_recave || 0
     );
 
     // Calculate leaderboard
@@ -1112,19 +1134,19 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
 // Create tournament (protected - requires authentication)
 app.post('/api/tournaments', verifyToken, async (req, res) => {
   try {
-    const { name, max_players, max_reentries, type, entry_price, bba_start_level, icm_payout_structure } = req.body;
+    const { name, max_players, type, entry_price, icm_payout_structure } = req.body;
+    const maxRecave = Math.max(0, parseInt(req.body.max_recave) || 0);
     const userId = req.user.uid;
 
-    const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, max_reentries || 0);
-    const { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed } = normalizeBlindSettings(req.body);
-    const bbaStart = bba_start_level ?? 6; // Default to level 6; 0 = disabled
+    const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, maxRecave);
+    const { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed, bbaStartLevel } = normalizeBlindSettings(req.body);
     const payoutStructure = icm_payout_structure || 'standard'; // Default to standard structure
 
     const result = await pool.query(
-      `INSERT INTO tournaments (name, speed, max_players, max_reentries, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every, break_minutes, blind_speed)
+      `INSERT INTO tournaments (name, speed, max_players, max_recave, type, entry_price, starting_stack, bba_start_level, icm_payout_structure, owner, start_sb, level_count, level_minutes, break_every, break_minutes, blind_speed)
        VALUES ($1, 'normal', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
        RETURNING *`,
-      [name, max_players, max_reentries, type, entry_price, startingStack, bbaStart, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed]
+      [name, max_players, maxRecave, type, entry_price, startingStack, bbaStartLevel, payoutStructure, userId, startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed]
     );
 
     res.json(result.rows[0]);
@@ -1136,15 +1158,15 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
 
 // Get tournament config preview
 app.post('/api/tournaments/preview', (req, res) => {
-  const { max_players, max_reentries, entry_price, bba_start_level, blind_speed } = req.body;
+  const { max_players, entry_price } = req.body;
+  const maxRecave = Math.max(0, parseInt(req.body.max_recave) || DEFAULT.MAX_RECAVE);
 
-  const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, max_reentries || 0);
-  const settings = normalizeBlindSettings(req.body);
-  const structure = generateBlindStructure({ ...settings });
-  const chipDistribution = calculateChipDistribution(startingStack, max_players, structure, max_reentries || 0);
+  const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, maxRecave);
+  const structure = generateBlindStructure(normalizeBlindSettings(req.body));
+  const chipDistribution = calculateChipDistribution(startingStack, max_players, structure, maxRecave);
 
   // Calculate max possible entries for prize pool
-  const maxPossibleEntries = max_players * ((max_reentries || 0) + 1);
+  const maxPossibleEntries = max_players + maxRecave;
 
   res.json({
     startingStack,
@@ -1319,7 +1341,7 @@ app.patch('/api/tournaments/:id/next-level', verifyToken, verifyTournamentOwner,
 
     const result = await pool.query(
       `UPDATE tournaments 
-       SET current_level = current_level + 1, 
+           SET current_level = LEAST(current_level + 1, level_count), 
            level_start_time = NOW(),
            elapsed_before_pause = 0,
            break_start_time = NULL,
@@ -1336,51 +1358,139 @@ app.patch('/api/tournaments/:id/next-level', verifyToken, verifyTournamentOwner,
   }
 });
 
-// Add entry (protected - owner only)
 app.post('/api/tournaments/:id/entries', verifyToken, verifyTournamentOwner, async (req, res) => {
   try {
     const { id } = req.params;
-    const { player_name } = req.body;
+    const playerName = String(req.body.player_name || '').trim();
+    if (!playerName) {
+      return res.status(400).json({ error: 'Player name is required' });
+    }
 
-    // Check existing entries for this player
-    const existingResult = await pool.query(
-      'SELECT * FROM entries WHERE tournament_id = $1 AND player_name = $2',
-      [id, player_name]
-    );
-
-    // Get tournament to check max reentries
-    const tournamentResult = await pool.query(
-      'SELECT * FROM tournaments WHERE id = $1',
-      [id]
-    );
-
+    const tournamentResult = await pool.query('SELECT * FROM tournaments WHERE id = $1', [id]);
     if (tournamentResult.rows.length === 0) {
       return res.status(404).json({ error: 'Tournament not found' });
     }
-
     const tournament = tournamentResult.rows[0];
-    const existingEntries = existingResult.rows;
-    const entryNumber = existingEntries.length + 1;
 
-    if (existingEntries.length > 0 && entryNumber > tournament.max_reentries + 1) {
-      return res.status(400).json({ error: 'Max reentries reached for this player' });
+    if (tournament.status === 'ended') {
+      return res.status(400).json({ error: 'Tournament is ended' });
     }
 
-    // Initialize current_bounty for PKO tournaments
-    let currentBounty = 0;
-    if (tournament.type === 'pko') {
-      const entryPrice = parseFloat(tournament.entry_price);
-      currentBounty = Math.ceil(entryPrice / 2);
+    const entriesResult = await pool.query('SELECT * FROM entries WHERE tournament_id = $1', [id]);
+    const entries = entriesResult.rows;
+
+    if (entries.some(e => normalizeName(e.player_name) === normalizeName(playerName))) {
+      return res.status(400).json({ error: 'Player already registered (use re-buy)' });
+    }
+
+    const { playersCount } = getEntryCounts(entries);
+    if (playersCount >= tournament.max_players) {
+      return res.status(400).json({ error: 'Max players reached' });
+    }
+
+    const result = await pool.query(
+      `INSERT INTO entries (tournament_id, player_name, entry_number, current_bounty)
+       VALUES ($1, $2, 1, $3)
+       RETURNING *`,
+      [id, playerName, getInitialBounty(tournament)]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+app.post('/api/tournaments/:id/entries/:entryId/recave', verifyToken, verifyTournamentOwner, async (req, res) => {
+  try {
+    const { id, entryId } = req.params;
+
+    const tournamentResult = await pool.query('SELECT * FROM tournaments WHERE id = $1', [id]);
+    if (tournamentResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
+    const tournament = tournamentResult.rows[0];
+
+    if (tournament.status === 'ended') {
+      return res.status(400).json({ error: 'Tournament is ended' });
+    }
+
+    const entriesResult = await pool.query('SELECT * FROM entries WHERE tournament_id = $1', [id]);
+    const entries = entriesResult.rows;
+
+    const entry = entries.find(e => e.id === parseInt(entryId, 10));
+    if (!entry) {
+      return res.status(404).json({ error: 'Entry not found' });
+    }
+    if (!entry.is_eliminated) {
+      return res.status(400).json({ error: 'Player is still in the game' });
+    }
+
+    const samePlayer = entries.filter(e => normalizeName(e.player_name) === normalizeName(entry.player_name));
+    const lastEntryNumber = Math.max(...samePlayer.map(e => e.entry_number));
+    if (entry.entry_number !== lastEntryNumber) {
+      return res.status(400).json({ error: 'Player already re-bought' });
+    }
+
+    const { recavesUsed } = getEntryCounts(entries);
+    if (recavesUsed >= (tournament.max_recave || 0)) {
+      return res.status(400).json({ error: 'Max re-buys reached' });
     }
 
     const result = await pool.query(
       `INSERT INTO entries (tournament_id, player_name, entry_number, current_bounty)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [id, player_name, entryNumber, currentBounty]
+      [id, entry.player_name, lastEntryNumber + 1, getInitialBounty(tournament)]
     );
 
     res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+app.delete('/api/tournaments/:id/entries/:entryId', verifyToken, verifyTournamentOwner, async (req, res) => {
+  try {
+    const { id, entryId } = req.params;
+
+    const tournamentResult = await pool.query('SELECT * FROM tournaments WHERE id = $1', [id]);
+    if (tournamentResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
+    if (tournamentResult.rows[0].status === 'ended') {
+      return res.status(400).json({ error: 'Tournament is ended' });
+    }
+
+    const entriesResult = await pool.query('SELECT * FROM entries WHERE tournament_id = $1', [id]);
+    const entries = entriesResult.rows;
+
+    const entry = entries.find(e => e.id === parseInt(entryId, 10));
+    if (!entry) {
+      return res.status(404).json({ error: 'Entry not found' });
+    }
+
+    const hasLaterEntry = entries.some(e =>
+      normalizeName(e.player_name) === normalizeName(entry.player_name) && e.entry_number > entry.entry_number
+    );
+    if (hasLaterEntry) {
+      return res.status(400).json({ error: 'Remove the latest entry of this player first' });
+    }
+
+    const koResult = await pool.query(
+      `SELECT 1 FROM knockouts
+       WHERE tournament_id = $1 AND (eliminator_entry_id = $2 OR eliminated_entry_id = $2)
+       LIMIT 1`,
+      [id, entry.id]
+    );
+    if (koResult.rows.length > 0) {
+      return res.status(400).json({ error: 'Entry has knockouts and cannot be removed' });
+    }
+
+    await pool.query('DELETE FROM entries WHERE id = $1 AND tournament_id = $2', [entry.id, id]);
+    res.json({ success: true });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Database error' });

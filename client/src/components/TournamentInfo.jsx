@@ -30,8 +30,8 @@ export default function TournamentInfo({ tournament }) {
           <dd className="text-white">{tournament.max_players}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-gray-500">{t('common.maxReentries')}</dt>
-          <dd className="text-white">{tournament.max_reentries}</dd>
+          <dt className="text-gray-500">{t('common.maxRecaves')}</dt>
+          <dd className="text-white">{tournament.max_recave}</dd>
         </div>
       </dl>
     </div>

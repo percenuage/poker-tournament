@@ -133,6 +133,34 @@ export async function addEntry(tournamentId, playerName, token) {
   return res.json();
 }
 
+export async function recaveEntry(tournamentId, entryId, token) {
+  const res = await fetch(`${API_BASE}/tournaments/${tournamentId}/entries/${entryId}/recave`, {
+    method: 'POST',
+    headers: getAuthHeaders(token)
+  });
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Unauthorized. Please log in.');
+    if (res.status === 403) throw new Error('You do not have permission to modify this tournament.');
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.error || 'Failed to re-buy');
+  }
+  return res.json();
+}
+
+export async function deleteEntry(tournamentId, entryId, token) {
+  const res = await fetch(`${API_BASE}/tournaments/${tournamentId}/entries/${entryId}`, {
+    method: 'DELETE',
+    headers: getAuthHeaders(token)
+  });
+  if (!res.ok) {
+    if (res.status === 401) throw new Error('Unauthorized. Please log in.');
+    if (res.status === 403) throw new Error('You do not have permission to modify this tournament.');
+    const error = await res.json().catch(() => ({}));
+    throw new Error(error.error || 'Failed to remove entry');
+  }
+  return res.json();
+}
+
 export async function recordKnockout(tournamentId, eliminatorId, eliminatedId, token) {
   const res = await fetch(`${API_BASE}/tournaments/${tournamentId}/knockouts`, {
     method: 'POST',

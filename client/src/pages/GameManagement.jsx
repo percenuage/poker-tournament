@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeftIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowPathIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../contexts/AuthContext';
 import { useTournament } from '../hooks/useTournament';
 import {
@@ -8,6 +8,8 @@ import {
   advanceLevel,
   skipBreak,
   addEntry,
+  deleteEntry,
+  recaveEntry,
   recordKnockout,
   formatCurrency,
   formatNumber,
@@ -191,6 +193,35 @@ export default function GameManagement() {
     }
   };
 
+  // AJOUT : re-caver un joueur éliminé (nouvelle entrée avec les données de base)
+  const handleRecave = async (entry) => {
+    setActionLoading(true);
+    try {
+      await recaveEntry(id, entry.id, token);
+      trackPlayerEntryAdded(id);
+      refresh();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  // AJOUT : supprimer un joueur de la liste
+  const handleDeleteEntry = async (entry) => {
+    if (!window.confirm(t('game.confirmRemove', { name: entry.player_name }))) return;
+
+    setActionLoading(true);
+    try {
+      await deleteEntry(id, entry.id, token);
+      refresh();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   const handleRecordKO = async () => {
     if (!koEliminator || !koEliminated) return;
 
@@ -248,6 +279,26 @@ export default function GameManagement() {
   const nextBlindShown = breakNow ? stats?.currentBlind : stats?.nextBlind;
   const activeEntries = entries.filter(e => !e.is_eliminated);
   const isKO = tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko';
+
+  // AJOUT : limites joueurs / recaves
+  const normalizeName = (name) => (name || '').trim().toLowerCase();
+  const maxPlayers = tournament.max_players;
+  const maxRecave = tournament.max_recave ?? 0;
+  const playersCount = new Set(entries.map(e => normalizeName(e.player_name))).size;
+  const recavesUsed = entries.filter(e => e.entry_number > 1).length;
+  const recavesLeft = Math.max(0, maxRecave - recavesUsed);
+  const isFull = playersCount >= maxPlayers;
+  const isEnded = tournament.status === 'ended';
+
+  // Dernière entrée de chaque joueur (seule celle-ci peut être re-cavée ou supprimée)
+  const lastEntryByPlayer = {};
+  entries.forEach(e => {
+    const key = normalizeName(e.player_name);
+    lastEntryByPlayer[key] = Math.max(lastEntryByPlayer[key] || 0, e.entry_number);
+  });
+
+  // Entrées qui ont une élimination (tueur ou victime) : suppression impossible
+  const entryIdsWithKO = new Set(knockouts.flatMap(k => [k.eliminator_entry_id, k.eliminated_entry_id]));
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-casino-dark to-casino-black">
@@ -457,22 +508,32 @@ export default function GameManagement() {
 
             {/* Players Table */}
             <div className="card overflow-hidden">
-              <div className="p-4 border-b border-white/5 flex items-center justify-between">
-                <h3 className="font-display text-lg text-white">{t('common.players')} ({entries.length})</h3>
+              <div className="p-4 border-b border-white/5 flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h3 className="font-display text-lg text-white">
+                    {t('common.players')} ({playersCount} / {maxPlayers})
+                  </h3>
+                  {maxRecave > 0 && (
+                    <div className="text-xs text-gray-500 mt-0.5">
+                      {t('game.recavesLeft', { left: recavesLeft, max: maxRecave })}
+                    </div>
+                  )}
+                </div>
 
                 {/* Add Entry Form */}
-                {tournament.status !== 'ended' && (
+                {!isEnded && (
                   <form onSubmit={handleAddEntry} className="flex gap-2">
                     <input
                       type="text"
                       value={newPlayerName}
                       onChange={(e) => setNewPlayerName(e.target.value)}
-                      placeholder={t('game.playerName')}
+                      placeholder={isFull ? t('game.maxPlayersReached') : t('game.playerName')}
+                      disabled={isFull}
                       className="input py-2 px-3 w-40"
                     />
                     <button
                       type="submit"
-                      disabled={actionLoading || !newPlayerName.trim()}
+                      disabled={actionLoading || isFull || !newPlayerName.trim()}
                       className="btn btn-gold py-2"
                     >
                       {t('game.addEntry')}
@@ -487,34 +548,65 @@ export default function GameManagement() {
                     {t('game.noEntries')}
                   </div>
                 ) : (
-                  entries.map((entry, idx) => (
-                    <div
-                      key={entry.id}
-                      className={`p-3 flex items-center justify-between ${entry.is_eliminated ? 'opacity-50' : ''}`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="text-gray-600 text-sm w-6">{idx + 1}</span>
-                        <span className={entry.is_eliminated ? 'line-through text-gray-500' : 'text-white'}>
-                          {entry.player_name}
-                        </span>
-                        {entry.entry_number > 1 && (
-                          <span className="text-xs px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded">
-                            {t('leaderboard.reentry', { n: entry.entry_number })}
+                  entries.map((entry, idx) => {
+                    const isLastEntry = entry.entry_number === lastEntryByPlayer[normalizeName(entry.player_name)];
+                    const canRecave = !isEnded && entry.is_eliminated && isLastEntry && recavesLeft > 0;
+                    const canDelete = !isEnded && isLastEntry && !entryIdsWithKO.has(entry.id);
+
+                    return (
+                      <div key={entry.id} className="p-3 flex items-center justify-between">
+                        {/* L'opacité ne s'applique qu'au nom, pas aux boutons d'action */}
+                        <div className={`flex items-center gap-3 ${entry.is_eliminated ? 'opacity-50' : ''}`}>
+                          <span className="text-gray-600 text-sm w-6">{idx + 1}</span>
+                          <span className={entry.is_eliminated ? 'line-through text-gray-500' : 'text-white'}>
+                            {entry.player_name}
                           </span>
-                        )}
-                        {entry.is_eliminated && (
-                          <span className="text-xs px-2 py-0.5 bg-red-600/30 text-red-400 rounded">
-                            {t('game.eliminated')}
-                          </span>
-                        )}
+                          {entry.entry_number > 1 && (
+                            <span className="text-xs px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded">
+                              {t('leaderboard.reentry', { n: entry.entry_number })}
+                            </span>
+                          )}
+                          {entry.is_eliminated && (
+                            <span className="text-xs px-2 py-0.5 bg-red-600/30 text-red-400 rounded">
+                              {t('game.eliminated')}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isKO && entry.bounty_collected > 0 && (
+                            <span className="text-emerald-400 text-sm">
+                              +{formatCurrency(parseFloat(entry.bounty_collected))}
+                            </span>
+                          )}
+                          {canRecave && (
+                            <button
+                              type="button"
+                              onClick={() => handleRecave(entry)}
+                              disabled={actionLoading}
+                              title={t('game.recave')}
+                              aria-label={t('game.recave')}
+                              className="p-1.5 rounded text-amber-400 hover:bg-amber-500/10 disabled:opacity-40"
+                            >
+                              <ArrowPathIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteEntry(entry)}
+                              disabled={actionLoading}
+                              title={t('game.removePlayer')}
+                              aria-label={t('game.removePlayer')}
+                              className="p-1.5 rounded text-red-400 hover:bg-red-500/10 disabled:opacity-40"
+                            >
+                              <TrashIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      {isKO && entry.bounty_collected > 0 && (
-                        <span className="text-emerald-400 text-sm">
-                          +{formatCurrency(parseFloat(entry.bounty_collected))}
-                        </span>
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             </div>

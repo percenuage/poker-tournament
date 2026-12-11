@@ -49,7 +49,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
   const [formData, setFormData] = useState({
     name: '',
     max_players: 8,
-    max_reentries: 0,
+    max_recave: 0,
     type: 'icm',
     entry_price: 20,
     start_sb: 25,
@@ -74,7 +74,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
       try {
         const data = await previewTournament({
           max_players: formData.max_players,
-          max_reentries: formData.max_reentries,
+          max_recave: formData.max_recave,
           entry_price: formData.entry_price,
           start_sb: formData.start_sb,
           level_count: formData.level_count,
@@ -92,7 +92,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     };
 
     fetchPreview();
-  }, [formData.max_players, formData.max_reentries, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.starting_stack, formData.bba_start_level, formData.blind_speed]);
+  }, [formData.max_players, formData.max_recave, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.starting_stack, formData.bba_start_level, formData.blind_speed]);
 
   // BBA : du niveau 3 jusqu'à 2/3 du nombre de niveaux (arrondi inférieur), ou désactivé
   const levelCountValue = parseInt(formData.level_count) || 12;
@@ -256,14 +256,14 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
 
         <div>
           <label className="block text-sm font-medium text-gray-400 mb-2">
-            {t('common.maxReentries')}
+            {t('common.maxRecaves')}
           </label>
           <select
-            value={formData.max_reentries}
-            onChange={(e) => updateField('max_reentries', parseInt(e.target.value))}
+            value={formData.max_recave}
+            onChange={(e) => updateField('max_recave', parseInt(e.target.value))}
             className="select"
           >
-            {[0, 1, 2, 3, 5, 10].map(n => (
+            {[0, 1, 2, 3, 4, 5, 6, 8, 10].map(n => (
               <option key={n} value={n}>{n === 0 ? t('form.none') : n}</option>
             ))}
           </select>
@@ -402,7 +402,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         <label className="block text-sm font-medium text-gray-400 mb-2">
           {t('form.blindSpeed')}
         </label>
-        <div className="grid grid-cols-5 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {BLIND_SPEED_OPTIONS.map(speed => (
             <button
               key={speed}
@@ -425,7 +425,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           <input
             type="number"
             min={1}
-            max={50}
+            max={20}
             value={formData.level_count}
             onChange={(e) => updateField('level_count', e.target.value === '' ? '' : parseInt(e.target.value))}
             className="input py-2"
@@ -476,7 +476,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
             <div>
               <div className="text-gray-500 text-xs uppercase tracking-wider">{t('common.totalStack')}</div>
-              <div className="text-xl font-mono text-gold-400">{formatNumber(preview.startingStack * formData.max_players / 1000)}k</div>
+              <div className="text-xl font-mono text-gold-400">{formatNumber(preview.startingStack * (formData.max_players + formData.max_recave) / 1000)}k</div>
             </div>
             <div>
               <div className="text-gray-500 text-xs uppercase tracking-wider">{t('common.prizePool')}</div>
