@@ -5,6 +5,7 @@ import 'dotenv/config'
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { calculateChipDistribution } from './utils/chipDistribution.js';
+import { buildSummaryText } from './utils/summary.js';
 import { calculateBountyAmount, getBountyAsInteger } from './utils/bountyCalculation.js';
 import { verifyToken, verifyTournamentOwner } from './middleware/auth.js';
 import {
@@ -1594,148 +1595,17 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
       };
     });
 
-    // Format dates
-    const formatDate = (date) => {
-      if (!date) return 'N/A';
-      return new Date(date).toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      });
-    };
-
-    // Build summary text
-    let summary = '';
-    summary += '='.repeat(60) + '\n';
-    summary += `TOURNAMENT SUMMARY\n`;
-    summary += '='.repeat(60) + '\n\n';
-
-    // Tournament Info
-    summary += `Tournament: ${tournament.name}\n`;
-    summary += `Type: ${tournament.type.toUpperCase()}\n`;
-    summary += `Level duration: ${tournament.level_minutes} min\n`;
-    summary += `Buy-in: $${parseFloat(tournament.entry_price)}\n`;
-    summary += `Starting Stack: ${tournament.starting_stack.toLocaleString()}\n`;
-    summary += `Max Players: ${tournament.max_players}\n`;
-    summary += `Status: ${tournament.status.toUpperCase()}\n\n`;
-
-    // Timeline
-    summary += '-'.repeat(60) + '\n';
-    summary += 'TIMELINE\n';
-    summary += '-'.repeat(60) + '\n';
-    summary += `Created: ${formatDate(tournament.created_at)}\n`;
-    if (tournament.status === 'ended') {
-      // Find when tournament ended (last elimination time or current time)
-      const lastElimination = eliminatedPlayers.length > 0
-        ? eliminatedPlayers[0].eliminated_at
-        : null;
-      summary += `Ended: ${formatDate(lastElimination || tournament.updated_at)}\n`;
-    }
-    summary += `Total Entries: ${totalEntries}\n`;
-    summary += `Prize Pool: $${totalPrizePool.toLocaleString()}\n`;
-    if (totalBountiesPaid > 0) {
-      summary += `Total Bounties Paid: $${totalBountiesPaid.toLocaleString()}\n`;
-    }
-    summary += '\n';
-
-    // Knockout History
-    if (knockouts.length > 0) {
-      summary += '-'.repeat(60) + '\n';
-      summary += 'KNOCKOUT HISTORY\n';
-      summary += '-'.repeat(60) + '\n';
-      knockouts.forEach((ko, index) => {
-        const time = formatDate(ko.created_at);
-        const bounty = getBountyAsInteger(ko.bounty_amount);
-        summary += `${index + 1}. ${time} - ${ko.eliminator_name} eliminated ${ko.eliminated_name}`;
-        if (bounty > 0) {
-          if (tournament.type === 'pko') {
-            // For PKO, show immediate reward collected and bounty increase
-            const immediateReward = Math.ceil(bounty / 2);
-            const bountyIncrease = bounty - immediateReward;
-            summary += ` (+$${immediateReward.toLocaleString()} collected`;
-            if (bountyIncrease > 0) {
-              summary += `, bounty +$${bountyIncrease.toLocaleString()}`;
-            }
-            summary += ')';
-          } else {
-            summary += ` (+$${bounty.toLocaleString()} bounty)`;
-          }
-        }
-        summary += '\n';
-      });
-      summary += '\n';
-    }
-
-    // Leaderboard
-    summary += '-'.repeat(60) + '\n';
-    summary += 'FINAL LEADERBOARD\n';
-    summary += '-'.repeat(60) + '\n';
-    summary += 'Pos | Player Name';
-    if (tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko') {
-      summary += ' | Bounties';
-    }
-    if (tournament.status === 'ended') {
-      summary += ' | Prize';
-    }
-    summary += '\n';
-    summary += '-'.repeat(60) + '\n';
-
-    leaderboard.forEach(player => {
-      const pos = player.position.toString().padStart(3);
-      const name = player.player_name.padEnd(20);
-      let line = `${pos} | ${name}`;
-
-      if (tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko') {
-        const bounties = player.bounty_collected > 0 ? `$${player.bounty_collected.toLocaleString()}` : '$0';
-        line += ` | ${bounties.padEnd(10)}`;
-      }
-
-      if (tournament.status === 'ended') {
-        const prize = player.prize > 0 ? `$${player.prize.toLocaleString()}` : '$0';
-        line += ` | ${prize}`;
-      }
-
-      summary += line + '\n';
+    // Build summary text (format Discord)
+    const summary = buildSummaryText({
+      tournament,
+      leaderboard,
+      knockouts,
+      totalEntries,
+      totalPrizePool,
+      totalBountiesPaid
     });
-    summary += '\n';
 
-    // Payout Summary
-    if (tournament.status === 'ended') {
-      const winners = leaderboard.filter(p => p.prize > 0);
-      if (winners.length > 0) {
-        summary += '-'.repeat(60) + '\n';
-        summary += 'PAYOUT SUMMARY\n';
-        summary += '-'.repeat(60) + '\n';
-        winners.forEach(player => {
-          const icon = player.position === 1 ? '🥇' : player.position === 2 ? '🥈' : player.position === 3 ? '🥉' : `${player.position}.`;
-          summary += `${icon} ${player.player_name}: $${player.prize.toLocaleString()}\n`;
-        });
-        summary += '\n';
-      }
-    }
-
-    // Bounty Summary (for KO tournaments)
-    if ((tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko') && Object.keys(bountiesByEntry).length > 0) {
-      summary += '-'.repeat(60) + '\n';
-      summary += 'BOUNTY SUMMARY\n';
-      summary += '-'.repeat(60) + '\n';
-      const bountyLeaders = leaderboard
-        .filter(p => p.bounty_collected > 0)
-        .sort((a, b) => b.bounty_collected - a.bounty_collected);
-
-      bountyLeaders.forEach(player => {
-        summary += `${player.player_name}: $${player.bounty_collected.toLocaleString()}\n`;
-      });
-      summary += '\n';
-    }
-
-    summary += '='.repeat(60) + '\n';
-    summary += `Generated: ${formatDate(new Date())}\n`;
-    summary += '='.repeat(60) + '\n';
-
-    res.setHeader('Content-Type', 'text/plain');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="tournament-${tournament.name.replace(/[^a-z0-9]/gi, '_')}-summary.txt"`);
     res.send(summary);
   } catch (err) {
