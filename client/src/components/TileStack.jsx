@@ -12,7 +12,7 @@ export default function TileStack({ averageStack = 0, bigBlind = 0, className = 
       <div className="text-xs sm:text-sm uppercase tracking-widest text-gray-600 mb-2">{t('common.avgStack')}</div>
       <div className="font-mono text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-bold text-white break-words">
         {formatNumber(averageStack)}
-        {bigBlind > 0 && (
+        {bigBlind != 0 && (
           <span className="text-gold-400 text-xl sm:text-2xl md:text-3xl lg:text-4xl ml-1 sm:ml-2 block">
             ({Math.round(averageStack / bigBlind)} BB)
           </span>
