@@ -16,14 +16,17 @@ const formatEuro = (value, { signed = false } = {}) => {
 };
 
 // Construit le résumé du tournoi, prêt à être collé dans Discord
-export function buildSummaryText({ tournament, leaderboard, knockouts, totalEntries, totalPrizePool, totalBountiesPaid }) {
+export function buildSummaryText({ tournament, leaderboard, knockouts, totalPrizePool, totalBountiesPaid }) {
   const isEnded = tournament.status === 'ended';
   const hasBounties = ['ko', 'pko', 'mystery_ko'].includes(tournament.type);
   const entryPrice = parseFloat(tournament.entry_price || 0);
   const typeLabel = TYPE_LABELS[tournament.type] || String(tournament.type).toUpperCase();
   const date = new Date(tournament.created_at).toLocaleDateString('fr-FR');
   const formatTime = (d) => new Date(d).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  const label = (p) => (p.entry_number > 1 ? `${p.player_name} #${p.entry_number}` : p.player_name);
+  const label = (p) => {
+    const n = p.recave_count || 0;
+    return n > 0 ? `${p.player_name} (${n} recave${n > 1 ? 's' : ''})` : p.player_name;
+  };
 
   const lines = [];
 
@@ -31,10 +34,9 @@ export function buildSummaryText({ tournament, leaderboard, knockouts, totalEntr
   lines.push(`🏆 **Tournoi ${typeLabel} : ${tournament.name}**`);
   lines.push(`📅 ${date} · Buy-in ${formatEuro(entryPrice)} · Stack ${formatNumber(tournament.starting_stack)} · Niveaux de ${tournament.level_minutes} min`);
 
-  const playersCount = new Set(leaderboard.map(p => p.player_name)).size;
-  let playersLine = playersCount === totalEntries
-    ? `👥 ${totalEntries} joueurs`
-    : `👥 ${playersCount} joueurs (${totalEntries} entrées)`;
+  const recavesTotal = leaderboard.reduce((sum, p) => sum + (p.recave_count || 0), 0);
+  let playersLine = `👥 ${leaderboard.length} joueurs`;
+  if (recavesTotal > 0) playersLine += ` (+${recavesTotal} recave${recavesTotal > 1 ? 's' : ''})`;
   playersLine += ` · Prize pool ${formatEuro(totalPrizePool)}`;
   if (hasBounties && totalBountiesPaid > 0) {
     playersLine += ` (dont ${formatEuro(totalBountiesPaid)} de primes versées)`;
@@ -59,7 +61,7 @@ export function buildSummaryText({ tournament, leaderboard, knockouts, totalEntr
   }
 
   // Classement (tableau aligné, dans un bloc de code pour Discord)
-  const nameWidth = Math.min(16, Math.max(6, ...leaderboard.map(p => label(p).length)));
+  const nameWidth = Math.min(22, Math.max(6, ...leaderboard.map(p => label(p).length)));
   const columns = [
     { title: 'Pos', align: 'right', get: p => String(p.position) },
     { title: 'Joueur', align: 'left', get: p => label(p).slice(0, nameWidth) }
@@ -75,7 +77,7 @@ export function buildSummaryText({ tournament, leaderboard, knockouts, totalEntr
     columns.push({
       title: 'Net',
       align: 'right',
-      get: p => formatEuro(p.prize + p.bounty_collected - entryPrice, { signed: true })
+      get: p => formatEuro(p.prize + p.bounty_collected - entryPrice * (1 + (p.recave_count || 0)), { signed: true })
     });
   }
 

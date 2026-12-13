@@ -195,61 +195,6 @@ function calculateICMPayouts(totalPlayers, payoutStructure, prizePool, entryPric
 
 // Calculate minimum chips needed to make an exact amount using available denominations
 // Always uses the smallest denomination (5s) when possible to ensure players have small chips for blinds
-function calculateMinChipsForAmount(amount, denominations) {
-  if (amount === 0) return {};
-  if (amount < 0) return {};
-
-  const smallestDenom = Math.min(...denominations);
-  const baseUnit = getChipBaseUnit();
-  const chips = {};
-
-  // Always prefer using the smallest denomination (base unit) when the amount is divisible by it
-  // This ensures players have small chips (like 5s) to pay blinds like 15, 30, etc.
-  // For example: 10 should use 2×5s, not 1×10
-  //              15 should use 3×5s, not 1×10 + 1×5
-  //              30 should use 6×5s, not 3×10s or 1×25 + 1×5
-
-  // Check if amount can be made entirely with base unit (smallest denomination)
-  if (amount % baseUnit === 0) {
-    chips[baseUnit] = amount / baseUnit;
-    return chips;
-  }
-
-  // If not divisible by base unit, we need a mix
-  // But still prefer using base unit as much as possible
-  let remaining = amount;
-
-  // First, use as many base units as possible
-  if (remaining >= baseUnit) {
-    const baseCount = Math.floor(remaining / baseUnit);
-    chips[baseUnit] = baseCount;
-    remaining -= baseCount * baseUnit;
-  }
-
-  // Then use larger denominations for the remainder
-  const sortedDenomsDesc = [...denominations].sort((a, b) => b - a);
-  for (const denom of sortedDenomsDesc) {
-    if (remaining <= 0) break;
-    if (denom <= baseUnit) continue; // Skip base unit, already handled
-
-    if (remaining >= denom) {
-      const count = Math.floor(remaining / denom);
-      if (count > 0) {
-        chips[denom] = count;
-        remaining -= count * denom;
-      }
-    }
-  }
-
-  // If there's still a remainder, use base unit to cover it
-  if (remaining > 0) {
-    const additionalChips = Math.ceil(remaining / baseUnit);
-    chips[baseUnit] = (chips[baseUnit] || 0) + additionalChips;
-  }
-
-  return chips;
-}
-
 // Temps de jeu réel : niveaux + pauses, au format HHhmm (ex: 3h30)
 function formatPlaytime(structure) {
   const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
@@ -259,12 +204,8 @@ function formatPlaytime(structure) {
 
 const normalizeName = (name) => String(name || '').trim().toLowerCase();
 
-// Joueurs distincts et recaves utilisées (une recave = une entrée avec entry_number > 1)
-function getEntryCounts(entries) {
-  const playersCount = new Set(entries.map(e => normalizeName(e.player_name))).size;
-  const recavesUsed = entries.filter(e => e.entry_number > 1).length;
-  return { playersCount, recavesUsed };
-}
+// Total de recaves utilisées dans le tournoi
+const countRecaves = (entries) => entries.reduce((sum, e) => sum + (e.recave_count || 0), 0);
 
 // Prime de départ d'une entrée (PKO uniquement)
 function getInitialBounty(tournament) {
@@ -456,6 +397,13 @@ async function initDB() {
           ALTER TABLE tournaments ADD COLUMN max_recave INTEGER NOT NULL DEFAULT 1;
           UPDATE tournaments SET max_recave = max_players * max_reentries;
         END IF;
+        
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'entries' AND column_name = 'recave_count'
+        ) THEN
+          ALTER TABLE entries ADD COLUMN recave_count INTEGER NOT NULL DEFAULT 0;
+        END IF;
       END \$\$;
   
     `);
@@ -519,10 +467,12 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
     // Calculate stats
     const entries = entriesResult.rows;
     const activeEntries = entries.filter(e => !e.is_eliminated).length;
-    const totalEntries = entries.length;
-    const totalPrizePool = totalEntries * parseFloat(tournament.entry_price);
+    const totalEntries = entries.length; // joueurs
+    const totalRecaves = entries.reduce((sum, e) => sum + (e.recave_count || 0), 0);
+    const totalBuyins = totalEntries + totalRecaves; // buy-ins payés
+    const totalPrizePool = totalBuyins * parseFloat(tournament.entry_price);
     const averageStack = activeEntries > 0
-      ? Math.floor((totalEntries * tournament.starting_stack) / activeEntries)
+      ? Math.floor((totalBuyins * tournament.starting_stack) / activeEntries)
       : tournament.starting_stack;
 
     // Get blind structure (generated dynamically based on starting stack, blind depth, increase rate, and BBA start level)
@@ -673,7 +623,7 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
       tournament.starting_stack,
       tournament.max_players,
       structure,
-      tournament.max_recave || 0
+      tournament.max_recave
     );
 
     // Calculate leaderboard
@@ -741,7 +691,7 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
         position,
         entry_id: entry.id,
         player_name: entry.player_name,
-        entry_number: entry.entry_number,
+        recave_count: entry.recave_count,
         is_eliminated: entry.is_eliminated,
         eliminated_at: entry.eliminated_at,
         bounty_collected: bountyCollected,
@@ -764,6 +714,8 @@ app.get('/api/tournaments/:id/public', async (req, res) => {
       stats: {
         activeEntries,
         totalEntries,
+        totalRecaves,
+        totalBuyins,
         totalPrizePool,
         averageStack,
         currentBlind,
@@ -824,10 +776,12 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
     // Calculate stats
     const entries = entriesResult.rows;
     const activeEntries = entries.filter(e => !e.is_eliminated).length;
-    const totalEntries = entries.length;
-    const totalPrizePool = totalEntries * parseFloat(tournament.entry_price);
+    const totalEntries = entries.length; // joueurs
+    const totalRecaves = entries.reduce((sum, e) => sum + (e.recave_count || 0), 0);
+    const totalBuyins = totalEntries + totalRecaves; // buy-ins payés
+    const totalPrizePool = totalBuyins * parseFloat(tournament.entry_price);
     const averageStack = activeEntries > 0
-      ? Math.floor((totalEntries * tournament.starting_stack) / activeEntries)
+      ? Math.floor((totalBuyins * tournament.starting_stack) / activeEntries)
       : tournament.starting_stack;
 
     // Get blind structure (generated dynamically based on starting stack, blind depth, increase rate, and BBA start level)
@@ -1002,7 +956,7 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
       tournament.starting_stack,
       tournament.max_players,
       structure,
-      tournament.max_reentries || 0
+      tournament.max_recave
     );
 
     // Calculate leaderboard
@@ -1085,7 +1039,7 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
         position,
         entry_id: entry.id,
         player_name: entry.player_name,
-        entry_number: entry.entry_number,
+        recave_count: entry.recave_count,
         is_eliminated: entry.is_eliminated,
         eliminated_at: entry.eliminated_at,
         bounty_collected: bountyCollected,
@@ -1108,6 +1062,8 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
       stats: {
         activeEntries,
         totalEntries,
+        totalRecaves,
+        totalBuyins,
         totalPrizePool,
         averageStack,
         currentBlind,
@@ -1135,7 +1091,8 @@ app.get('/api/tournaments/:id', verifyToken, verifyTournamentOwner, async (req, 
 app.post('/api/tournaments', verifyToken, async (req, res) => {
   try {
     const { name, max_players, type, entry_price, icm_payout_structure } = req.body;
-    const maxRecave = Math.max(0, parseInt(req.body.max_recave) || 0);
+    const parsedRecave = parseInt(req.body.max_recave);
+    const maxRecave = Number.isNaN(parsedRecave) ? DEFAULT.MAX_RECAVE : Math.max(0, parsedRecave);
     const userId = req.user.uid;
 
     const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, maxRecave);
@@ -1159,7 +1116,8 @@ app.post('/api/tournaments', verifyToken, async (req, res) => {
 // Get tournament config preview
 app.post('/api/tournaments/preview', (req, res) => {
   const { max_players, entry_price } = req.body;
-  const maxRecave = Math.max(0, parseInt(req.body.max_recave) || DEFAULT.MAX_RECAVE);
+  const parsedRecave = parseInt(req.body.max_recave);
+  const maxRecave = Number.isNaN(parsedRecave) ? DEFAULT.MAX_RECAVE : Math.max(0, parsedRecave);
 
   const startingStack = parseInt(req.body.starting_stack) || calculateStartingStack(max_players, maxRecave);
   const structure = generateBlindStructure(normalizeBlindSettings(req.body));
@@ -1382,15 +1340,13 @@ app.post('/api/tournaments/:id/entries', verifyToken, verifyTournamentOwner, asy
     if (entries.some(e => normalizeName(e.player_name) === normalizeName(playerName))) {
       return res.status(400).json({ error: 'Player already registered (use re-buy)' });
     }
-
-    const { playersCount } = getEntryCounts(entries);
-    if (playersCount >= tournament.max_players) {
+    if (entries.length >= tournament.max_players) {
       return res.status(400).json({ error: 'Max players reached' });
     }
 
     const result = await pool.query(
-      `INSERT INTO entries (tournament_id, player_name, entry_number, current_bounty)
-       VALUES ($1, $2, 1, $3)
+      `INSERT INTO entries (tournament_id, player_name, current_bounty)
+       VALUES ($1, $2, $3)
        RETURNING *`,
       [id, playerName, getInitialBounty(tournament)]
     );
@@ -1426,23 +1382,19 @@ app.post('/api/tournaments/:id/entries/:entryId/recave', verifyToken, verifyTour
     if (!entry.is_eliminated) {
       return res.status(400).json({ error: 'Player is still in the game' });
     }
-
-    const samePlayer = entries.filter(e => normalizeName(e.player_name) === normalizeName(entry.player_name));
-    const lastEntryNumber = Math.max(...samePlayer.map(e => e.entry_number));
-    if (entry.entry_number !== lastEntryNumber) {
-      return res.status(400).json({ error: 'Player already re-bought' });
-    }
-
-    const { recavesUsed } = getEntryCounts(entries);
-    if (recavesUsed >= (tournament.max_recave || 0)) {
+    if (countRecaves(entries) >= (tournament.max_recave || 0)) {
       return res.status(400).json({ error: 'Max re-buys reached' });
     }
 
     const result = await pool.query(
-      `INSERT INTO entries (tournament_id, player_name, entry_number, current_bounty)
-       VALUES ($1, $2, $3, $4)
+      `UPDATE entries
+       SET is_eliminated = FALSE,
+           eliminated_at = NULL,
+           recave_count = recave_count + 1,
+           current_bounty = $2
+       WHERE id = $1
        RETURNING *`,
-      [id, entry.player_name, lastEntryNumber + 1, getInitialBounty(tournament)]
+      [entry.id, getInitialBounty(tournament)]
     );
 
     res.json(result.rows[0]);
@@ -1464,20 +1416,14 @@ app.delete('/api/tournaments/:id/entries/:entryId', verifyToken, verifyTournamen
       return res.status(400).json({ error: 'Tournament is ended' });
     }
 
-    const entriesResult = await pool.query('SELECT * FROM entries WHERE tournament_id = $1', [id]);
-    const entries = entriesResult.rows;
-
-    const entry = entries.find(e => e.id === parseInt(entryId, 10));
-    if (!entry) {
+    const entryResult = await pool.query(
+      'SELECT * FROM entries WHERE id = $1 AND tournament_id = $2',
+      [parseInt(entryId, 10), id]
+    );
+    if (entryResult.rows.length === 0) {
       return res.status(404).json({ error: 'Entry not found' });
     }
-
-    const hasLaterEntry = entries.some(e =>
-      normalizeName(e.player_name) === normalizeName(entry.player_name) && e.entry_number > entry.entry_number
-    );
-    if (hasLaterEntry) {
-      return res.status(400).json({ error: 'Remove the latest entry of this player first' });
-    }
+    const entry = entryResult.rows[0];
 
     const koResult = await pool.query(
       `SELECT 1 FROM knockouts
@@ -1486,10 +1432,10 @@ app.delete('/api/tournaments/:id/entries/:entryId', verifyToken, verifyTournamen
       [id, entry.id]
     );
     if (koResult.rows.length > 0) {
-      return res.status(400).json({ error: 'Entry has knockouts and cannot be removed' });
+      return res.status(400).json({ error: 'Player has knockouts and cannot be removed' });
     }
 
-    await pool.query('DELETE FROM entries WHERE id = $1 AND tournament_id = $2', [entry.id, id]);
+    await pool.query('DELETE FROM entries WHERE id = $1', [entry.id]);
     res.json({ success: true });
   } catch (err) {
     console.error(err);
@@ -1641,8 +1587,9 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
 
     const entries = entriesResult.rows;
     const knockouts = knockoutsResult.rows;
-    const totalEntries = entries.length;
-    const totalPrizePool = totalEntries * parseFloat(tournament.entry_price);
+    const totalPlayers = entries.length;
+    const totalRecaves = entries.reduce((sum, e) => sum + (e.recave_count || 0), 0);
+    const totalPrizePool = (totalPlayers + totalRecaves) * parseFloat(tournament.entry_price);
 
     // Calculate bounties by entry using utility function
     // For PKO tournaments, only immediate rewards (ceil(bounty/2)) were actually collected
@@ -1679,13 +1626,13 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
 
       if (tournament.type === 'icm') {
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalEntries, payoutStructure, prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, prizePoolAvailable, entryPrice);
       } else if (tournament.type === 'ko' || tournament.type === 'pko') {
         const icmPrizePool = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalEntries, payoutStructure, icmPrizePool, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, icmPrizePool, entryPrice);
       } else {
         const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-        icmPayouts = calculateICMPayouts(totalEntries, 'winner_takes_all', prizePoolAvailable, entryPrice);
+        icmPayouts = calculateICMPayouts(totalPlayers, 'winner_takes_all', prizePoolAvailable, entryPrice);
       }
     }
 
@@ -1697,7 +1644,7 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
       return {
         position,
         player_name: entry.player_name,
-        entry_number: entry.entry_number,
+        recave_count: entry.recave_count,
         is_eliminated: entry.is_eliminated,
         eliminated_at: entry.eliminated_at,
         bounty_collected: bountyCollected,
@@ -1710,7 +1657,6 @@ app.get('/api/tournaments/:id/summary', verifyToken, verifyTournamentOwner, asyn
       tournament,
       leaderboard,
       knockouts,
-      totalEntries,
       totalPrizePool,
       totalBountiesPaid
     });
