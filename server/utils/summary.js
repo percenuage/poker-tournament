@@ -16,7 +16,7 @@ const formatEuro = (value, { signed = false } = {}) => {
 };
 
 // Construit le résumé du tournoi, prêt à être collé dans Discord
-export function buildSummaryText({ tournament, leaderboard, knockouts, totalPrizePool, totalBountiesPaid }) {
+export function buildSummaryText({ tournament, leaderboard, knockouts, totalPrizePool, totalBountiesPaid, payoutStructure }) {
   const isEnded = tournament.status === 'ended';
   const hasBounties = ['ko', 'pko', 'mystery_ko'].includes(tournament.type);
   const entryPrice = parseFloat(tournament.entry_price || 0);
@@ -42,6 +42,9 @@ export function buildSummaryText({ tournament, leaderboard, knockouts, totalPriz
     playersLine += ` (dont ${formatEuro(totalBountiesPaid)} de primes versées)`;
   }
   lines.push(playersLine);
+  lines.push(Array.isArray(payoutStructure)
+    ? `💰 Répartition des gains : ${payoutStructure.join(' / ')} %`
+    : '💰 Répartition des gains : le gagnant prend tout (1 buy-in remboursé au 2e)');
   if (!isEnded) lines.push('⏳ Tournoi en cours');
   lines.push('');
 

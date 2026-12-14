@@ -280,9 +280,13 @@ export default function GameManagement() {
                   {nextBlindShown && (
                     <div className="mt-4 pt-4 border-t border-white/5">
                       <div className="text-xs uppercase tracking-wider text-gray-600 mb-1">
-                        {breakNext ? t('form.breakLabel') : t('common.nextLevel')}
+                        {t('common.nextLevel')}
                       </div>
-                      <BlindLevel level={nextBlindShown} size="normal" />
+                      {breakNext ? (
+                        <div className="font-display text-2xl font-bold text-gray-300 uppercase tracking-widest">{t('form.breakLabel')}</div>
+                      ) : (
+                        <BlindLevel level={nextBlindShown} size="normal" />
+                      )}
                     </div>
                   )}
                 </div>

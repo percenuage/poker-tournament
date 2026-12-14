@@ -17,6 +17,16 @@ export default function TournamentInfo({ tournament }) {
           <dt className="text-gray-500">{t('common.type')}</dt>
           <dd className="text-white capitalize">{t('type.' + tournament.type)}</dd>
         </div>
+        {tournament.payoutStructure && (
+          <div className="flex justify-between">
+            <dt className="text-gray-500">{t('form.payoutStructure')}</dt>
+            <dd className="text-white font-mono">
+              {Array.isArray(tournament.payoutStructure)
+                ? `${tournament.payoutStructure.join(' / ')} %`
+                : t('form.struct.winner_takes_all')}
+            </dd>
+          </div>
+        )}
         <div className="flex justify-between">
           <dt className="text-gray-500">{t('form.levelDuration')}</dt>
           <dd className="text-white">{t('form.minutes', { n: tournament.level_minutes })}</dd>

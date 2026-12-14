@@ -1,6 +1,7 @@
 import { pool } from '../db/pool.js';
 import { buildSummaryText } from '../utils/summary.js';
 import { buildLeaderboard } from './leaderboard.js';
+import { resolvePayoutStructure } from './payouts.js';
 
 // Text export of a tournament (Discord format)
 export async function buildTournamentSummary(tournament) {
@@ -29,6 +30,7 @@ export async function buildTournamentSummary(tournament) {
     leaderboard: rankings,
     knockouts,
     totalPrizePool: prizePool,
-    totalBountiesPaid
+    totalBountiesPaid,
+    payoutStructure: resolvePayoutStructure(tournament)
   });
 }

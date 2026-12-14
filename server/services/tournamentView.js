@@ -1,6 +1,7 @@
 import { pool } from '../db/pool.js';
 import { buildStructure, isBreakAtLevel, breakEveryOf } from './blinds.js';
 import { buildLeaderboard } from './leaderboard.js';
+import { resolvePayoutStructure } from './payouts.js';
 import { calculateChipDistribution } from '../utils/chipDistribution.js';
 
 // Side effect: persists timer transitions (break start/end, level advance). Returns null if not found.
@@ -201,6 +202,7 @@ export async function getTournamentView(id) {
     entries,
     knockouts: knockoutsResult.rows,
     chipDistribution,
+    payoutStructure: resolvePayoutStructure(tournament),
     blindStructure: {
       levels: structure.levels,
       levelMinutes: structure.levelMinutes,
