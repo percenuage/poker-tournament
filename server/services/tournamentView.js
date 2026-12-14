@@ -1,8 +1,7 @@
 import { pool } from '../db/pool.js';
 import { buildStructure, isBreakAtLevel } from './blinds.js';
-import { calculateICMPayouts } from './payouts.js';
+import { buildLeaderboard } from './leaderboard.js';
 import { calculateChipDistribution } from '../utils/chipDistribution.js';
-import { getBountyAsInteger } from '../utils/bountyCalculation.js';
 
 // Side effect: persists timer transitions (break start/end, level advance). Returns null if not found.
 export async function getTournamentView(id) {
@@ -195,77 +194,7 @@ export async function getTournamentView(id) {
     tournament.max_recave
   );
 
-  // PKO: only ceil(bounty/2) is paid out immediately
-  const totalBountiesPaid = knockoutsResult.rows.reduce((sum, ko) => {
-    const bounty = getBountyAsInteger(ko.bounty_amount);
-    const paidAmount = tournament.type === 'pko' ? Math.ceil(bounty / 2) : bounty;
-    return sum + paidAmount;
-  }, 0);
-
-  // Ranking: active players by entry time, then eliminated by most recent elimination
-  const activePlayers = entries.filter(e => !e.is_eliminated)
-    .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-  const eliminatedPlayers = entries.filter(e => e.is_eliminated)
-    .sort((a, b) => new Date(b.eliminated_at || 0) - new Date(a.eliminated_at || 0));
-
-  // Recomputed from knockouts to avoid rounding drift in entries.bounty_collected
-  const bountiesByEntry = {};
-  knockoutsResult.rows.forEach(ko => {
-    const eliminatorId = ko.eliminator_entry_id;
-    if (eliminatorId) {
-      const bounty = getBountyAsInteger(ko.bounty_amount);
-      const collectedAmount = tournament.type === 'pko' ? Math.ceil(bounty / 2) : bounty;
-      bountiesByEntry[eliminatorId] = (bountiesByEntry[eliminatorId] || 0) + collectedAmount;
-    }
-  });
-
-  let icmPayouts = [];
-  if (tournament.status === 'ended') {
-    const payoutStructure = tournament.icm_payout_structure || 'standard';
-    const totalPlayers = entries.length;
-
-    const entryPrice = parseFloat(tournament.entry_price || 0);
-
-    if (tournament.type === 'icm') {
-      const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-      icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, prizePoolAvailable, entryPrice);
-    } else if (tournament.type === 'ko' || tournament.type === 'pko') {
-      // Uncollected bounties (e.g. the winner's) stay in the prize pool
-      const icmPrizePool = Math.max(0, totalPrizePool - totalBountiesPaid);
-      icmPayouts = calculateICMPayouts(totalPlayers, payoutStructure, icmPrizePool, entryPrice);
-    } else {
-      // Mystery KO and others: winner takes all
-      const prizePoolAvailable = Math.max(0, totalPrizePool - totalBountiesPaid);
-      icmPayouts = calculateICMPayouts(totalPlayers, 'winner_takes_all', prizePoolAvailable, entryPrice);
-    }
-  }
-
-  const leaderboard = [...activePlayers, ...eliminatedPlayers].map((entry, index) => {
-    const position = index + 1;
-    let prize = 0;
-
-    if (tournament.status === 'ended' && icmPayouts.length > 0) {
-      prize = icmPayouts[position - 1] || 0;
-    }
-
-    // Fall back to the stored value when no knockout is recorded
-    const calculatedBounty = bountiesByEntry[entry.id] || 0;
-    const bountyCollected = calculatedBounty > 0 ? calculatedBounty : getBountyAsInteger(entry.bounty_collected);
-
-    const currentBounty = tournament.type === 'pko' ? getBountyAsInteger(entry.current_bounty || 0) : 0;
-
-    return {
-      position,
-      entry_id: entry.id,
-      player_name: entry.player_name,
-      recave_count: entry.recave_count,
-      is_eliminated: entry.is_eliminated,
-      eliminated_at: entry.eliminated_at,
-      bounty_collected: bountyCollected,
-      current_bounty: currentBounty,
-      prize: prize
-    };
-  });
+  const leaderboard = buildLeaderboard(tournament, entries, knockoutsResult.rows);
 
   return {
     ...tournament,
@@ -294,10 +223,6 @@ export async function getTournamentView(id) {
       isBreak,
       breakMinutes: structure.breakMinutes
     },
-    leaderboard: {
-      rankings: leaderboard,
-      totalBountiesPaid,
-      prizePool: totalPrizePool
-    }
+    leaderboard
   };
 }
