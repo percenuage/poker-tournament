@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import morgan from 'morgan';
 import 'dotenv/config'
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
@@ -18,6 +19,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
+app.use(morgan('dev'));
 app.use(cors());
 app.use(express.json());
 
