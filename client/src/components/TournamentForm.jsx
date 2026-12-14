@@ -497,6 +497,15 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
             </div>
           </div>
 
+          <a
+            href="https://www.pokerhomegames.app/repartition-jetons/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block text-sm text-gold-400 underline underline-offset-4 hover:text-gold-300"
+          >
+            {t('form.chipDistributionLink')} ↗
+          </a>
+
           {/* Blind structure */}
           <div>
             <div className="text-gray-500 text-xs uppercase tracking-wider mb-2">{t('common.blindStructure')}</div>

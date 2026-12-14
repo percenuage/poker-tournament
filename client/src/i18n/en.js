@@ -88,6 +88,7 @@ export default {
   'form.none': 'None',
   'form.entryPrice': 'Buy-In ($)',
   'form.preview': 'Tournament Preview',
+  'form.chipDistributionLink': 'Calculate chip distribution',
   'form.levelDuration': 'Level Duration',
   'form.estDuration': 'Actual playtime',
   'form.minutes': '{n} min',

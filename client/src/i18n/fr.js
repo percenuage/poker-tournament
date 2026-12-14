@@ -88,6 +88,7 @@ export default {
   'form.none': 'Aucune',
   'form.entryPrice': 'Buy-In (€)',
   'form.preview': 'Aperçu du tournoi',
+  'form.chipDistributionLink': 'Calculer la répartition des jetons',
   'form.levelDuration': 'Durée par niveau',
   'form.estDuration': 'Temps de jeu réel',
   'form.minutes': '{n} min',
