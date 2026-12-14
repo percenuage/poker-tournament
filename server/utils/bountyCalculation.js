@@ -40,3 +40,8 @@ export function getBountyAsInteger(bountyAmount) {
   return Math.round(parseFloat(bountyAmount || 0));
 }
 
+// Starting bounty of an entry (PKO only)
+export function getInitialBounty(tournament) {
+  return tournament.type === 'pko' ? Math.ceil(parseFloat(tournament.entry_price) / 2) : 0;
+}
+
