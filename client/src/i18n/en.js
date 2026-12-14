@@ -167,6 +167,8 @@ export default {
   'game.recave': 'Re-cave',
   'game.removePlayer': 'Remove player',
   'game.confirmRemove': 'Remove {name} from the list?',
+  'game.cancelRecave': 'Cancel re-buy',
+  'game.confirmCancelRecave': 'Cancel {name}\'s re-buy? He will be eliminated again.',
   'game.recavesLeft': 'Re-caves: {left} / {max}',
   'game.maxPlayersReached': 'Max players reached',
   'game.eliminatedVerb': 'eliminated',

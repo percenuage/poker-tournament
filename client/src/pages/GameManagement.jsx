@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeftIcon, ArrowPathIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowPathIcon, ArrowUturnLeftIcon, TrashIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../contexts/AuthContext';
 import { useTournament } from '../hooks/useTournament';
 import {
@@ -10,6 +10,7 @@ import {
   addEntry,
   deleteEntry,
   recaveEntry,
+  cancelRecave,
   recordKnockout,
   formatCurrency,
   formatNumber,
@@ -87,6 +88,20 @@ export default function GameManagement() {
       setActionLoading(false);
     }
   }, [id, token, refresh]);
+
+  const handleCancelRecave = async (entry) => {
+    if (!window.confirm(t('game.confirmCancelRecave', { name: entry.player_name }))) return;
+
+    setActionLoading(true);
+    try {
+      await cancelRecave(id, entry.id, token);
+      refresh();
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
 
   // Initialize timer when level changes, status changes, or break state changes
   useEffect(() => {
@@ -284,8 +299,8 @@ export default function GameManagement() {
   const normalizeName = (name) => (name || '').trim().toLowerCase();
   const maxPlayers = tournament.max_players;
   const maxRecave = tournament.max_recave ?? 0;
-  const playersCount = new Set(entries.map(e => normalizeName(e.player_name))).size;
-  const recavesUsed = entries.filter(e => e.entry_number > 1).length;
+  const playersCount = entries.length;
+  const recavesUsed = entries.reduce((sum, e) => sum + (e.recave_count || 0), 0);
   const recavesLeft = Math.max(0, maxRecave - recavesUsed);
   const isFull = playersCount >= maxPlayers;
   const isEnded = tournament.status === 'ended';
@@ -550,8 +565,16 @@ export default function GameManagement() {
                 ) : (
                   entries.map((entry, idx) => {
                     const isLastEntry = entry.entry_number === lastEntryByPlayer[normalizeName(entry.player_name)];
-                    const canRecave = !isEnded && entry.is_eliminated && isLastEntry && recavesLeft > 0;
+                    const canRecave = !isEnded && entry.is_eliminated && recavesUsed < maxRecave;
                     const canDelete = !isEnded && isLastEntry && !entryIdsWithKO.has(entry.id);
+                    const canCancelRecave = !isEnded
+                      && entry.recave_count > 0
+                      && !entry.is_eliminated
+                      && !!entry.last_recave_at
+                      && !knockouts.some(k =>
+                        (k.eliminator_entry_id === entry.id || k.eliminated_entry_id === entry.id)
+                        && new Date(k.created_at) > new Date(entry.last_recave_at)
+                      );
 
                     return (
                       <div key={entry.id} className="p-3 flex items-center justify-between">
@@ -561,6 +584,14 @@ export default function GameManagement() {
                           <span className={entry.is_eliminated ? 'line-through text-gray-500' : 'text-white'}>
                             {entry.player_name}
                           </span>
+                          {entry.recave_count >= 1 && (
+                            <span
+                              className="text-xs px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded"
+                              title={t('game.recaveTag', { n: entry.recave_count })}
+                            >
+                                #{entry.recave_count}
+                              </span>
+                          )}
                           {entry.entry_number > 1 && (
                             <span className="text-xs px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded">
                               {t('leaderboard.reentry', { n: entry.entry_number })}
@@ -601,6 +632,18 @@ export default function GameManagement() {
                               className="p-1.5 rounded text-red-400 hover:bg-red-500/10 disabled:opacity-40"
                             >
                               <TrashIcon className="w-4 h-4" />
+                            </button>
+                          )}
+                          {canCancelRecave && (
+                            <button
+                              type="button"
+                              onClick={() => handleCancelRecave(entry)}
+                              disabled={actionLoading}
+                              title={t('game.cancelRecave')}
+                              aria-label={t('game.cancelRecave')}
+                              className="p-1.5 rounded text-gray-400 hover:bg-white/10 disabled:opacity-40"
+                            >
+                              <ArrowUturnLeftIcon className="w-4 h-4" />
                             </button>
                           )}
                         </div>

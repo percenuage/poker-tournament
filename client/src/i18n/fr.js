@@ -167,6 +167,8 @@ export default {
   'game.recave': 'Re-caver',
   'game.removePlayer': 'Supprimer le joueur',
   'game.confirmRemove': 'Supprimer {name} de la liste ?',
+  'game.cancelRecave': 'Annuler la recave',
+  'game.confirmCancelRecave': 'Annuler la recave de {name} ? Il sera de nouveau éliminé.',
   'game.recavesLeft': 'Recaves restantes : {left} / {max}',
   'game.maxPlayersReached': 'Nombre max de joueurs atteint',
   'game.eliminatedVerb': 'a éliminé',

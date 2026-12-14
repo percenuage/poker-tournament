@@ -404,6 +404,13 @@ async function initDB() {
         ) THEN
           ALTER TABLE entries ADD COLUMN recave_count INTEGER NOT NULL DEFAULT 0;
         END IF;
+        
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'entries' AND column_name = 'last_recave_at'
+        ) THEN
+          ALTER TABLE entries ADD COLUMN last_recave_at TIMESTAMP;
+        END IF;
       END \$\$;
   
     `);
@@ -1391,10 +1398,90 @@ app.post('/api/tournaments/:id/entries/:entryId/recave', verifyToken, verifyTour
        SET is_eliminated = FALSE,
            eliminated_at = NULL,
            recave_count = recave_count + 1,
+           last_recave_at = NOW(),
            current_bounty = $2
        WHERE id = $1
        RETURNING *`,
       [entry.id, getInitialBounty(tournament)]
+    );
+
+    res.json(result.rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Database error' });
+  }
+});
+
+app.delete('/api/tournaments/:id/entries/:entryId/recave', verifyToken, verifyTournamentOwner, async (req, res) => {
+  try {
+    const { id, entryId } = req.params;
+
+    const tournamentResult = await pool.query('SELECT * FROM tournaments WHERE id = $1', [id]);
+    if (tournamentResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
+    const tournament = tournamentResult.rows[0];
+
+    if (tournament.status === 'ended') {
+      return res.status(400).json({ error: 'Tournament is ended' });
+    }
+
+    const entryResult = await pool.query(
+      'SELECT * FROM entries WHERE id = $1 AND tournament_id = $2',
+      [parseInt(entryId, 10), id]
+    );
+    if (entryResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Entry not found' });
+    }
+    const entry = entryResult.rows[0];
+
+    if (!entry.recave_count || entry.recave_count < 1) {
+      return res.status(400).json({ error: 'No re-buy to cancel' });
+    }
+    if (entry.is_eliminated) {
+      return res.status(400).json({ error: 'Player was eliminated since the re-buy' });
+    }
+    if (!entry.last_recave_at) {
+      return res.status(400).json({ error: 'This re-buy cannot be cancelled' });
+    }
+
+    // Une élimination (comme tueur ou comme victime) depuis la recave bloque l'annulation
+    const koSinceResult = await pool.query(
+      `SELECT 1 FROM knockouts
+       WHERE tournament_id = $1
+         AND (eliminator_entry_id = $2 OR eliminated_entry_id = $2)
+         AND created_at > $3
+       LIMIT 1`,
+      [id, entry.id, entry.last_recave_at]
+    );
+    if (koSinceResult.rows.length > 0) {
+      return res.status(400).json({ error: 'Player has knockouts since the re-buy' });
+    }
+
+    // Dernière élimination du joueur : sert à restaurer l'heure d'élimination et la prime (PKO)
+    const lastKoResult = await pool.query(
+      `SELECT created_at, bounty_amount FROM knockouts
+       WHERE tournament_id = $1 AND eliminated_entry_id = $2
+       ORDER BY created_at DESC, id DESC
+       LIMIT 1`,
+      [id, entry.id]
+    );
+    const lastKo = lastKoResult.rows[0];
+
+    const restoredBounty = tournament.type === 'pko' && lastKo
+      ? parseFloat(lastKo.bounty_amount || 0)
+      : 0;
+
+    const result = await pool.query(
+      `UPDATE entries
+       SET is_eliminated = TRUE,
+           eliminated_at = COALESCE($2, NOW()),
+           recave_count = recave_count - 1,
+           last_recave_at = NULL,
+           current_bounty = $3
+       WHERE id = $1
+       RETURNING *`,
+      [entry.id, lastKo ? lastKo.created_at : null, restoredBounty]
     );
 
     res.json(result.rows[0]);
