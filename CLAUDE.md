@@ -16,6 +16,7 @@ Priorité : simplicité, code maintenable, temps réel fluide (timer de blindes,
 - UI : Mobile-first avec Tailwind, interface claire et lisible en partie (gros boutons, contraste élevé).
 - Logique métier (calcul des payouts, timer, niveaux de blindes) isolée dans `/src/utils` ou `/src/services`, jamais dans les composants UI.
 - Toujours valider les entrées API et gérer les erreurs SQL proprement.
+- Minimiser au plus possible les commantaires et ils doivent être en anglais
 
 # Règles de Réponse (Économie de Tokens)
 - Sois extrêmement concis : pas de blabla d'introduction ni de conclusion.
