@@ -1,0 +1,14 @@
+.DS_Store
+.idea
+.git
+**/*/node_modules
+**/*/dist
+**/*/build
+/server/firebase-service-account.json
+*.log
+*.lock
+coverage/
+public/assets/
+android/
+ios/
+src-tauri/target/
