@@ -1,6 +1,6 @@
 import { Router } from 'express';
-import { verifyToken, verifyTournamentOwner } from '../middleware/auth.js';
-import { loadTournament } from '../middleware/loadTournament.js';
+import { verifyToken } from '../middleware/auth.js';
+import { loadOwnedTournament } from '../middleware/loadTournament.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { httpError } from '../utils/httpError.js';
 import { requireString, requireInt, requireNumber, requireOneOf } from '../utils/validate.js';
@@ -12,7 +12,7 @@ import { setStatus, skipBreak, nextLevel } from '../services/timer.js';
 import { buildTournamentSummary } from '../services/tournamentSummary.js';
 
 const router = Router();
-const owner = [verifyToken, verifyTournamentOwner];
+const owner = [verifyToken, loadOwnedTournament];
 
 const parseMaxPlayers = (value) => requireInt(value, 'max_players', { min: 2, max: MAX_PLAYERS_LIMIT });
 
@@ -72,12 +72,12 @@ const sendView = asyncHandler(async (req, res) => {
 router.get('/:id/public', sendView);
 router.get('/:id', ...owner, sendView);
 
-router.patch('/:id/status', ...owner, loadTournament, asyncHandler(async (req, res) => {
+router.patch('/:id/status', ...owner, asyncHandler(async (req, res) => {
   const status = requireOneOf(req.body.status, 'status', TOURNAMENT_STATUSES);
   res.json(await setStatus(req.tournament, status));
 }));
 
-router.patch('/:id/skip-break', ...owner, loadTournament, asyncHandler(async (req, res) => {
+router.patch('/:id/skip-break', ...owner, asyncHandler(async (req, res) => {
   await skipBreak(req.tournament);
   res.json({ success: true });
 }));
@@ -86,7 +86,7 @@ router.patch('/:id/next-level', ...owner, asyncHandler(async (req, res) => {
   res.json(await nextLevel(req.params.id));
 }));
 
-router.get('/:id/summary', ...owner, loadTournament, asyncHandler(async (req, res) => {
+router.get('/:id/summary', ...owner, asyncHandler(async (req, res) => {
   const summary = await buildTournamentSummary(req.tournament);
   const fileName = req.tournament.name.replace(/[^a-z0-9]/gi, '_');
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');

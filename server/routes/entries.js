@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import { verifyToken, verifyTournamentOwner } from '../middleware/auth.js';
-import { loadTournament } from '../middleware/loadTournament.js';
+import { verifyToken } from '../middleware/auth.js';
+import { loadOwnedTournament } from '../middleware/loadTournament.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { requireString } from '../utils/validate.js';
 import { addEntry, recave, cancelRecave, removeEntry } from '../services/entries.js';
 
 // Mounted on /api/tournaments/:id/entries
 const router = Router({ mergeParams: true });
-router.use(verifyToken, verifyTournamentOwner, loadTournament);
+router.use(verifyToken, loadOwnedTournament);
 
 router.post('/', asyncHandler(async (req, res) => {
   const playerName = requireString(req.body.player_name, 'Player name', 50);

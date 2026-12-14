@@ -1,13 +1,13 @@
 import { Router } from 'express';
-import { verifyToken, verifyTournamentOwner } from '../middleware/auth.js';
-import { loadTournament } from '../middleware/loadTournament.js';
+import { verifyToken } from '../middleware/auth.js';
+import { loadOwnedTournament } from '../middleware/loadTournament.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { requireInt, optionalInt } from '../utils/validate.js';
 import { recordKnockout } from '../services/knockouts.js';
 
 // Mounted on /api/tournaments/:id/knockouts
 const router = Router({ mergeParams: true });
-router.use(verifyToken, verifyTournamentOwner, loadTournament);
+router.use(verifyToken, loadOwnedTournament);
 
 router.post('/', asyncHandler(async (req, res) => {
   res.json(await recordKnockout(req.tournament, {
