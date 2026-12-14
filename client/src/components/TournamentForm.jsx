@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { createTournament, previewTournament, formatNumber, formatCurrency } from '../utils/api';
-import ChipStack from './ChipStack';
 import { useLanguage } from '../contexts/LanguageContext';
 
 const TYPES = [

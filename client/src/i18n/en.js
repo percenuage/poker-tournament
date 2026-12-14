@@ -61,7 +61,6 @@ export default {
   'common.startingStack': 'Starting Stack',
   'common.totalStack': 'Total Stack',
   'common.blindStructure': 'Blind Structure',
-  'common.chipDistribution': 'Chip Distribution',
   'common.current': 'Current',
   'common.players': 'Players',
   'common.maxPlayers': 'Max Players',

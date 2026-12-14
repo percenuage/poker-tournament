@@ -2,7 +2,6 @@ import { pool } from '../db/pool.js';
 import { buildStructure, isBreakAtLevel, breakEveryOf } from './blinds.js';
 import { buildLeaderboard } from './leaderboard.js';
 import { resolvePayoutStructure } from './payouts.js';
-import { calculateChipDistribution } from '../utils/chipDistribution.js';
 
 // Side effect: persists timer transitions (break start/end, level advance). Returns null if not found.
 export async function getTournamentView(id) {
@@ -188,20 +187,12 @@ export async function getTournamentView(id) {
     }
   }
 
-  const chipDistribution = calculateChipDistribution(
-    tournament.starting_stack,
-    tournament.max_players,
-    structure,
-    tournament.max_recave
-  );
-
   const leaderboard = buildLeaderboard(tournament, entries, knockoutsResult.rows);
 
   return {
     ...tournament,
     entries,
     knockouts: knockoutsResult.rows,
-    chipDistribution,
     payoutStructure: resolvePayoutStructure(tournament),
     blindStructure: {
       levels: structure.levels,

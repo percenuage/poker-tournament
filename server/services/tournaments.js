@@ -1,6 +1,5 @@
 import { pool } from '../db/pool.js';
 import { DEFAULT } from '../utils/parameters.js';
-import { calculateChipDistribution } from '../utils/chipDistribution.js';
 import { calculateStartingStack } from './stack.js';
 import { normalizeBlindSettings, generateBlindStructure, formatPlaytime } from './blinds.js';
 
@@ -47,7 +46,6 @@ export function previewTournament(body) {
     breakFrequency: structure.breakFrequency,
     breakMinutes: structure.breakMinutes,
     blindLevels: structure.levels,
-    chipDistribution: calculateChipDistribution(startingStack, max_players, structure, maxRecave),
     estimatedDuration: formatPlaytime(structure),
     prizePool: (max_players + maxRecave) * entry_price
   };
