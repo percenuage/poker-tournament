@@ -1,25 +1,36 @@
-# Contexte Projet
-Application desktop et mobile de gestion de tournois de poker entre amis (petit projet indépendant).
-Priorité : simplicité, code maintenable, temps réel fluide (timer de blindes, éliminations, recave, payouts).
+# Project Context
+Desktop and mobile app to run poker tournaments among friends (small solo side project).
+Priorities: simplicity, maintainable code, smooth real-time behavior (blind timer, eliminations, rebuys, payouts).
 
-# Stack Technique
-- **Frontend :** React, Tailwind CSS
-- **Backend :** Node.js, Express
-- **Base de données :** PostgreSQL
+# Tech Stack
+- **Frontend:** React, Tailwind CSS
+- **Backend:** Node.js, Express
+- **Database:** PostgreSQL
 
-# Commandes Clés
-- Dev : `npm run dev`
-- Build : `npm run build`
+# Key Commands
+- Dev: `npm run dev`
+- Build: `npm run build`
 
 # Conventions & Architecture
-- Langage : JavaScript, composants fonctionnels, hooks personnalisés.
-- UI : Mobile-first avec Tailwind, interface claire et lisible en partie (gros boutons, contraste élevé).
-- Logique métier (calcul des payouts, timer, niveaux de blindes) isolée dans `/src/utils` ou `/src/services`, jamais dans les composants UI.
-- Toujours valider les entrées API et gérer les erreurs SQL proprement.
-- Minimiser au plus possible les commantaires et ils doivent être en anglais
+- Language: JavaScript, functional components, custom hooks.
+- UI: mobile-first with Tailwind, clear and readable during play (big buttons, high contrast).
+- Client business logic (payouts, timer, blind levels) lives in `client/src/utils` or `client/src/services`, never in UI components.
+- Always validate API inputs and handle SQL errors cleanly.
+- Keep comments to a minimum, and write them in English.
 
-# Règles de Réponse (Économie de Tokens)
-- Sois extrêmement concis : pas de blabla d'introduction ni de conclusion.
-- Modifie uniquement les fichiers nécessaires ; affiche des extraits ciblés ou diffs plutôt que des fichiers complets.
-- Ne crée pas d'abstractions complexes inutiles (pas de microservices, pas de over-engineering).
-- Lance les tests uniquement sur le fichier modifié, pas sur tout le projet.
+# Backend Architecture (`server/`)
+Target layout, being migrated out of `index.js`: create a folder only when moving code into it.
+- `index.js`: bootstrap only (express, middlewares, route mounting, listen).
+- `routes/`: one file per resource (`tournaments`, `entries`, `knockouts`); short handlers, input validation, no business logic.
+- `services/`: business logic and DB access (tournament state/timer, payouts, blinds, stack); no dependency on `req`/`res`.
+- `utils/`: pure functions and constants (`parameters.js`, chip calculations, bounty, summary).
+- `middleware/`: auth, tournament loading, centralized error handling.
+- `db/`: pool, transaction helper, schema and numbered SQL migrations.
+- No new npm dependencies; keep files under ~300 lines.
+
+# Response Rules (Token Economy)
+- Reply to the user in French.
+- Be extremely concise: no intro or outro filler.
+- Only modify the files that need it; show targeted snippets or diffs rather than whole files.
+- Don't add needless complex abstractions (no microservices, no over-engineering).
+- Run tests only on the modified file, not the whole project.
