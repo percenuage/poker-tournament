@@ -16,11 +16,11 @@ export function normalizeBlindSettings(body = {}) {
   const breakEvery = Math.min(20, Math.max(1, parseInt(body.break_every) || DEFAULT.BREAK_EVERY));
   const minutes = parseInt(body.level_minutes);
   const levelMinutes = LEVEL_MINUTES_OPTIONS.includes(minutes) ? minutes : DEFAULT.LEVEL_MINUTES;
-  const breakMinutesInput = parseInt(body.break_minutes);
-  const breakMinutes = LEVEL_MINUTES_OPTIONS.includes(breakMinutesInput) ? breakMinutesInput : DEFAULT.BREAK_MINUTES;
   const bbaStartLevel = parseInt(body.bba_start_level) >=0 ? parseInt(body.bba_start_level) : DEFAULT.BBA_START_LEVEL;
   const blindSpeed = BLIND_SPEED_OPTIONS.includes(body.blind_speed) ? body.blind_speed : DEFAULT.BLIND_SPEED;
-  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes, blindSpeed, bbaStartLevel };
+  const breaksEnabled = body.breaks_enabled !== false;
+  // A break lasts as long as a level
+  return { startSb, levelCount, levelMinutes, breakEvery, breakMinutes: levelMinutes, breaksEnabled, blindSpeed, bbaStartLevel };
 }
 
 export function generateBlindStructure({
@@ -29,7 +29,7 @@ export function generateBlindStructure({
   blindSpeed = DEFAULT.BLIND_SPEED,
   levelMinutes = DEFAULT.LEVEL_MINUTES,
   breakEvery = DEFAULT.BREAK_EVERY,
-  breakMinutes = DEFAULT.BREAK_MINUTES,
+  breaksEnabled = true,
   bbaStartLevel = DEFAULT.BBA_START_LEVEL,
 } = {}) {
   const sbs = getSbSequence(startSb, blindSpeed, levelCount);
@@ -42,12 +42,13 @@ export function generateBlindStructure({
     return { sb, bb, ante };
   });
 
-  return { levels, levelMinutes, breakFrequency: breakEvery, breakMinutes };
+  // breakFrequency 0 means no breaks
+  return { levels, levelMinutes, breakFrequency: breaksEnabled ? breakEvery : 0, breakMinutes: levelMinutes };
 }
 
 // A break starts when entering the level after each breakEvery levels (never after the last)
 export function isBreakAtLevel(level, levelCount, breakEvery) {
-  return level > 1 && level <= levelCount && (level - 1) % breakEvery === 0;
+  return breakEvery > 0 && level > 1 && level <= levelCount && (level - 1) % breakEvery === 0;
 }
 
 export function buildStructure(tournament) {
@@ -57,14 +58,17 @@ export function buildStructure(tournament) {
     blindSpeed: tournament.blind_speed,
     levelMinutes: tournament.level_minutes,
     breakEvery: tournament.break_every,
-    breakMinutes: tournament.break_minutes,
+    breaksEnabled: tournament.breaks_enabled !== false,
     bbaStartLevel: tournament.bba_start_level
   });
 }
 
 // Total playtime (levels + breaks), formatted like 3h30
+// 0 when breaks are disabled
+export const breakEveryOf = (tournament) => (tournament.breaks_enabled === false ? 0 : tournament.break_every);
+
 export function formatPlaytime(structure) {
-  const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
+  const breaks = structure.breakFrequency > 0 ? Math.floor((structure.levels.length - 1) / structure.breakFrequency) : 0;
   const totalMinutes = structure.levels.length * structure.levelMinutes + breaks * structure.breakMinutes;
   return `${Math.floor(totalMinutes / 60)}h${String(totalMinutes % 60).padStart(2, '0')}`;
 }

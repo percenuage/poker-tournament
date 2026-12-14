@@ -6,6 +6,7 @@ import { httpError } from '../utils/httpError.js';
 import { requireString, requireInt, requireNumber, requireOneOf } from '../utils/validate.js';
 import { TOURNAMENT_TYPES, TOURNAMENT_STATUSES, PAYOUT_STRUCTURES, MAX_PLAYERS_LIMIT } from '../utils/parameters.js';
 import { listTournaments, createTournament, previewTournament, deleteTournament } from '../services/tournaments.js';
+import { parseCustomPayout } from '../services/payouts.js';
 import { getTournamentView } from '../services/tournamentView.js';
 import { setStatus, skipBreak, nextLevel } from '../services/timer.js';
 import { buildTournamentSummary } from '../services/tournamentSummary.js';
@@ -15,11 +16,27 @@ const owner = [verifyToken, verifyTournamentOwner];
 
 const parseMaxPlayers = (value) => requireInt(value, 'max_players', { min: 2, max: MAX_PLAYERS_LIMIT });
 
+function optionalBoolean(value, field) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'boolean') throw httpError(400, `${field} must be a boolean`);
+  return value;
+}
+
+// Normalized "xx:yy:zz" string, or null when empty
+function optionalCustomPayout(value) {
+  if (value == null || String(value).trim() === '') return null;
+  const parts = parseCustomPayout(value);
+  if (!parts) throw httpError(400, "custom_payout must be 2 to 10 numbers from 1 to 99 separated by ':' with a total of 100");
+  return parts.join(':');
+}
+
 // Blind settings are normalized (with defaults) by the service
 function validateTournament(body) {
   const payout = body.icm_payout_structure;
   return {
     ...body,
+    breaks_enabled: optionalBoolean(body.breaks_enabled, 'breaks_enabled'),
+    custom_payout: optionalCustomPayout(body.custom_payout),
     name: requireString(body.name, 'name'),
     max_players: parseMaxPlayers(body.max_players),
     type: requireOneOf(body.type, 'type', TOURNAMENT_TYPES),
@@ -41,7 +58,8 @@ router.post('/preview', (req, res) => {
   res.json(previewTournament({
     ...req.body,
     max_players: parseMaxPlayers(req.body.max_players),
-    entry_price: Number(req.body.entry_price) || 0
+    entry_price: Number(req.body.entry_price) || 0,
+    breaks_enabled: optionalBoolean(req.body.breaks_enabled, 'breaks_enabled')
   }));
 });
 

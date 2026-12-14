@@ -1,5 +1,5 @@
 import { pool } from '../db/pool.js';
-import { buildStructure, isBreakAtLevel } from './blinds.js';
+import { buildStructure, isBreakAtLevel, breakEveryOf } from './blinds.js';
 import { buildLeaderboard } from './leaderboard.js';
 import { calculateChipDistribution } from '../utils/chipDistribution.js';
 
@@ -47,7 +47,7 @@ export async function getTournamentView(id) {
   let nextBlind = structure.levels[tournament.current_level] || null;
 
   // A break is active on a break level once started, unless already completed for this level
-  const isBreakLevel = isBreakAtLevel(tournament.current_level, tournament.level_count, tournament.break_every);
+  const isBreakLevel = isBreakAtLevel(tournament.current_level, tournament.level_count, breakEveryOf(tournament));
   const isBreak = isBreakLevel &&
                    tournament.break_start_time !== null &&
                    tournament.break_completed_level !== tournament.current_level;

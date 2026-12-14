@@ -199,6 +199,20 @@ export async function initDB() {
         ) THEN
           ALTER TABLE entries ADD COLUMN last_recave_at TIMESTAMP;
         END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'breaks_enabled'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN breaks_enabled BOOLEAN NOT NULL DEFAULT TRUE;
+        END IF;
+
+        IF NOT EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'tournaments' AND column_name = 'custom_payout'
+        ) THEN
+          ALTER TABLE tournaments ADD COLUMN custom_payout VARCHAR(40);
+        END IF;
       END \$\$;
   
     `);

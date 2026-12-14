@@ -1,6 +1,26 @@
 import { PAYOUT_TABLES } from '../utils/parameters.js';
 
-// Returns the prize per finishing position (index 0 = 1st)
+// "50:30:20" -> [50, 30, 20]: 2 to 10 integers from 1 to 99 summing to 100, otherwise null (same rule as the form)
+export function parseCustomPayout(value) {
+  const trimmed = String(value ?? '').trim();
+  if (!/^\d{1,2}(:\d{1,2}){1,9}$/.test(trimmed)) return null;
+  const parts = trimmed.split(':').map(Number);
+  if (parts.some(p => p < 1 || p > 99)) return null;
+  if (parts.reduce((sum, p) => sum + p, 0) !== 100) return null;
+  return parts;
+}
+
+// Effective split of a tournament: array of percentages, or 'winner_takes_all' (always for Mystery KO)
+export function resolvePayoutStructure(tournament) {
+  if (!['icm', 'ko', 'pko'].includes(tournament.type)) return 'winner_takes_all';
+  const custom = parseCustomPayout(tournament.custom_payout);
+  if (custom) return custom;
+  const name = tournament.icm_payout_structure || 'standard';
+  return name === 'winner_takes_all' ? name : PAYOUT_TABLES[name] || PAYOUT_TABLES.standard;
+}
+
+// Returns the prize per finishing position (index 0 = 1st).
+// payoutStructure: a PAYOUT_TABLES key, 'winner_takes_all', or an array of percentages
 export function calculateICMPayouts(totalPlayers, payoutStructure, prizePool, entryPrice = 0) {
   // Winner takes all, but 2nd gets one buy-in back
   if (payoutStructure === 'winner_takes_all') {
@@ -14,7 +34,9 @@ export function calculateICMPayouts(totalPlayers, payoutStructure, prizePool, en
     return payouts;
   }
 
-  const table = PAYOUT_TABLES[payoutStructure] || PAYOUT_TABLES.standard;
+  const table = Array.isArray(payoutStructure)
+    ? payoutStructure
+    : PAYOUT_TABLES[payoutStructure] || PAYOUT_TABLES.standard;
   const paidPlaces = Math.min(table.length, totalPlayers);
   const payouts = new Array(totalPlayers).fill(0);
   if (paidPlaces === 0) return payouts;

@@ -55,8 +55,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     start_sb: 25,
     level_count: 12,
     break_every: 3,
+    breaks_enabled: true,
     level_minutes: 20,
-    break_minutes: 10,
     starting_stack: 10000,
     bba_start_level: 0,
     blind_speed: 'medium',
@@ -80,7 +80,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
           level_count: formData.level_count,
           break_every: formData.break_every,
           level_minutes: formData.level_minutes,
-          break_minutes: formData.break_minutes,
+          breaks_enabled: formData.breaks_enabled,
           starting_stack: formData.starting_stack,
           bba_start_level: formData.bba_start_level,
           blind_speed: formData.blind_speed,
@@ -92,7 +92,7 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
     };
 
     fetchPreview();
-  }, [formData.max_players, formData.max_recave, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.break_minutes, formData.starting_stack, formData.bba_start_level, formData.blind_speed]);
+  }, [formData.max_players, formData.max_recave, formData.entry_price, formData.start_sb, formData.level_count, formData.break_every, formData.level_minutes, formData.breaks_enabled, formData.starting_stack, formData.bba_start_level, formData.blind_speed]);
 
   // BBA : du niveau 3 jusqu'à 2/3 du nombre de niveaux (arrondi inférieur), ou désactivé
   const levelCountValue = parseInt(formData.level_count) || 12;
@@ -378,23 +378,20 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
         </div>
       </div>
 
-      {/* Break duration */}
+      {/* Breaks toggle: a break lasts as long as a level */}
       <div>
         <label className="block text-sm font-medium text-gray-400 mb-2">
-          {t('form.breakDuration')}
+          {t('form.breaks')}
         </label>
-        <div className="grid grid-cols-4 gap-2">
-          {LEVEL_MINUTES_OPTIONS.map(minutes => (
-            <button
-              key={minutes}
-              type="button"
-              onClick={() => updateField('break_minutes', minutes)}
-              className={selectedClass(formData.break_minutes === minutes)}
-            >
-              <div className="font-semibold text-sm">{t('form.minutes', { n: minutes })}</div>
-            </button>
-          ))}
-        </div>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={formData.breaks_enabled}
+          onClick={() => updateField('breaks_enabled', !formData.breaks_enabled)}
+          className={`w-full ${selectedClass(formData.breaks_enabled)}`}
+        >
+          <div className="font-semibold text-sm">{t(formData.breaks_enabled ? 'form.breaksOn' : 'form.breaksOff')}</div>
+        </button>
       </div>
 
       {/* Starting stack */}
@@ -442,7 +439,8 @@ export default function TournamentForm({ onCreated, onCancel, token }) {
             max={20}
             value={formData.break_every}
             onChange={(e) => updateField('break_every', e.target.value === '' ? '' : parseInt(e.target.value))}
-            className="input py-2"
+            disabled={!formData.breaks_enabled}
+            className="input py-2 disabled:opacity-40"
           />
         </div>
 

@@ -1,5 +1,5 @@
 import { getBountyAsInteger } from '../utils/bountyCalculation.js';
-import { calculateICMPayouts } from './payouts.js';
+import { calculateICMPayouts, resolvePayoutStructure } from './payouts.js';
 
 // Ranking, bounties and prizes, shared by the live view and the text summary
 export function buildLeaderboard(tournament, entries, knockouts) {
@@ -25,9 +25,7 @@ export function buildLeaderboard(tournament, entries, knockouts) {
   let payouts = [];
   if (tournament.status === 'ended') {
     // Uncollected bounties (e.g. the winner's) stay in the prize pool; Mystery KO is winner takes all
-    const structure = ['icm', 'ko', 'pko'].includes(tournament.type)
-      ? tournament.icm_payout_structure || 'standard'
-      : 'winner_takes_all';
+    const structure = resolvePayoutStructure(tournament);
     const available = Math.max(0, prizePool - totalBountiesPaid);
     payouts = calculateICMPayouts(entries.length, structure, available, parseFloat(tournament.entry_price || 0));
   }

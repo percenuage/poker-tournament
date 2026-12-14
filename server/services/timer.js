@@ -1,10 +1,10 @@
 import { pool } from '../db/pool.js';
 import { httpError } from '../utils/httpError.js';
-import { isBreakAtLevel } from './blinds.js';
+import { isBreakAtLevel, breakEveryOf } from './blinds.js';
 
 export async function setStatus(tournament, status) {
   const { id } = tournament;
-  const isBreak = isBreakAtLevel(tournament.current_level, tournament.level_count, tournament.break_every);
+  const isBreak = isBreakAtLevel(tournament.current_level, tournament.level_count, breakEveryOf(tournament));
   let updateQuery;
   let params = [status, id];
 
