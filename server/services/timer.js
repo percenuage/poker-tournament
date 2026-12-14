@@ -1,8 +1,12 @@
-import { pool } from '../db/pool.js';
+import { withTournamentLock } from '../db/pool.js';
 import { httpError } from '../utils/httpError.js';
 import { isBreakAtLevel, breakEveryOf } from './blinds.js';
 
-export async function setStatus(tournament, status) {
+export function setStatus(id, status) {
+  return withTournamentLock(id, (db, tournament) => applyStatus(db, tournament, status));
+}
+
+async function applyStatus(db, tournament, status) {
   const { id } = tournament;
   const isBreak = isBreakAtLevel(tournament.current_level, tournament.level_count, breakEveryOf(tournament));
   let updateQuery;
@@ -58,28 +62,30 @@ export async function setStatus(tournament, status) {
     updateQuery = 'UPDATE tournaments SET status = $1 WHERE id = $2 RETURNING *';
   }
 
-  const { rows } = await pool.query(updateQuery, params);
+  const { rows } = await db.query(updateQuery, params);
   return rows[0];
 }
 
-export async function skipBreak(tournament) {
-  if (!tournament.break_start_time) {
-    throw httpError(400, 'Not currently in a break');
-  }
-  // Resume the level timer where it was frozen; break_completed_level prevents the break from restarting
-  await pool.query(
-    `UPDATE tournaments
-     SET break_start_time = NULL,
-         level_start_time = NOW() - ($2 || ' seconds')::INTERVAL,
-         level_elapsed_before_break = 0,
-         break_completed_level = $3
-     WHERE id = $1`,
-    [tournament.id, tournament.level_elapsed_before_break || 0, tournament.current_level]
-  );
+export function skipBreak(id) {
+  return withTournamentLock(id, async (db, tournament) => {
+    if (!tournament.break_start_time) {
+      throw httpError(400, 'Not currently in a break');
+    }
+    // Resume the level timer where it was frozen; break_completed_level prevents the break from restarting
+    await db.query(
+      `UPDATE tournaments
+       SET break_start_time = NULL,
+           level_start_time = NOW() - ($2 || ' seconds')::INTERVAL,
+           level_elapsed_before_break = 0,
+           break_completed_level = $3
+       WHERE id = $1`,
+      [tournament.id, tournament.level_elapsed_before_break || 0, tournament.current_level]
+    );
+  });
 }
 
 export async function nextLevel(id) {
-  const { rows } = await pool.query(
+  const { rows } = await withTournamentLock(id, (db) => db.query(
     `UPDATE tournaments
      SET current_level = LEAST(current_level + 1, level_count),
          level_start_time = NOW(),
@@ -89,6 +95,6 @@ export async function nextLevel(id) {
      WHERE id = $1
      RETURNING *`,
     [id]
-  );
+  ));
   return rows[0];
 }

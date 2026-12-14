@@ -20,10 +20,11 @@ export async function withTransaction(fn) {
   }
 }
 
-// Transaction holding a row lock on the tournament: concurrent writes on the same tournament run one after another
+// Transaction holding a row lock on the tournament: concurrent writes on the same tournament run one after another.
+// fn receives the locked, up-to-date tournament row (undefined if not found).
 export function withTournamentLock(tournamentId, fn) {
   return withTransaction(async (client) => {
-    await client.query('SELECT 1 FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
-    return fn(client);
+    const { rows } = await client.query('SELECT * FROM tournaments WHERE id = $1 FOR UPDATE', [tournamentId]);
+    return fn(client, rows[0]);
   });
 }

@@ -1,27 +1,24 @@
-import { pool } from '../db/pool.js';
+import { withTournamentLock } from '../db/pool.js';
 import { buildStructure, isBreakAtLevel, breakEveryOf } from './blinds.js';
 import { buildLeaderboard } from './leaderboard.js';
 import { resolvePayoutStructure } from './payouts.js';
 
 // Side effect: persists timer transitions (break start/end, level advance). Returns null if not found.
-export async function getTournamentView(id) {
-  const tournamentResult = await pool.query(
-    'SELECT * FROM tournaments WHERE id = $1',
-    [id]
-  );
+// Runs under the tournament lock so concurrent viewers never apply the same transition twice.
+export function getTournamentView(id) {
+  return withTournamentLock(id, (db, tournament) => (tournament ? buildView(db, tournament) : null));
+}
 
-  if (tournamentResult.rows.length === 0) {
-    return null;
-  }
+async function buildView(db, lockedTournament) {
+  const { id } = lockedTournament;
+  let tournament = lockedTournament;
 
-  let tournament = tournamentResult.rows[0];
-
-  const entriesResult = await pool.query(
+  const entriesResult = await db.query(
     'SELECT * FROM entries WHERE tournament_id = $1 ORDER BY created_at',
     [id]
   );
 
-  const knockoutsResult = await pool.query(`
+  const knockoutsResult = await db.query(`
     SELECT k.*, 
            e1.player_name as eliminator_name,
            e2.player_name as eliminated_name
@@ -57,7 +54,7 @@ export async function getTournamentView(id) {
 
   if (tournament.status === 'running') {
     if (isBreak && tournament.break_start_time) {
-      const breakElapsedResult = await pool.query(
+      const breakElapsedResult = await db.query(
         `SELECT EXTRACT(EPOCH FROM (NOW() - break_start_time))::INTEGER as elapsed
          FROM tournaments WHERE id = $1`,
         [id]
@@ -70,7 +67,7 @@ export async function getTournamentView(id) {
       // Break expired: resume the level timer where it was paused
       if (breakTimeRemaining <= 0) {
         const levelElapsedBeforeBreak = tournament.level_elapsed_before_break || 0;
-        await pool.query(
+        await db.query(
           `UPDATE tournaments 
            SET break_start_time = NULL,
                level_start_time = NOW() - ($2 || ' seconds')::INTERVAL,
@@ -80,13 +77,13 @@ export async function getTournamentView(id) {
           [id, levelElapsedBeforeBreak, tournament.current_level]
         );
 
-        const updatedResult = await pool.query(
+        const updatedResult = await db.query(
           'SELECT * FROM tournaments WHERE id = $1',
           [id]
         );
         if (updatedResult.rows.length > 0) {
           tournament = updatedResult.rows[0];
-          const elapsedResult = await pool.query(
+          const elapsedResult = await db.query(
             `SELECT EXTRACT(EPOCH FROM (NOW() - level_start_time))::INTEGER as elapsed
              FROM tournaments WHERE id = $1`,
             [id]
@@ -98,14 +95,14 @@ export async function getTournamentView(id) {
       }
     } else if (isBreakLevel && !tournament.break_start_time && tournament.level_start_time && tournament.break_completed_level !== tournament.current_level) {
       // Entering a break level: freeze the level timer and start the break
-      const levelElapsedResult = await pool.query(
+      const levelElapsedResult = await db.query(
         `SELECT EXTRACT(EPOCH FROM (NOW() - level_start_time))::INTEGER as elapsed
          FROM tournaments WHERE id = $1`,
         [id]
       );
       const levelElapsed = levelElapsedResult.rows[0]?.elapsed || 0;
 
-      await pool.query(
+      await db.query(
         `UPDATE tournaments 
          SET break_start_time = NOW(),
              level_elapsed_before_break = $2
@@ -113,7 +110,7 @@ export async function getTournamentView(id) {
         [id, levelElapsed]
       );
 
-      const updatedResult = await pool.query(
+      const updatedResult = await db.query(
         'SELECT * FROM tournaments WHERE id = $1',
         [id]
       );
@@ -124,7 +121,7 @@ export async function getTournamentView(id) {
       breakTimeRemaining = structure.breakMinutes * 60;
       timeRemaining = Math.max(0, (structure.levelMinutes * 60) - levelElapsed);
     } else if (tournament.level_start_time && !isBreak) {
-      const elapsedResult = await pool.query(
+      const elapsedResult = await db.query(
         `SELECT EXTRACT(EPOCH FROM (NOW() - level_start_time))::INTEGER as elapsed
          FROM tournaments WHERE id = $1`,
         [id]
@@ -134,7 +131,7 @@ export async function getTournamentView(id) {
 
       // Keep break_completed_level so the break doesn't restart
       if (tournament.break_start_time) {
-        await pool.query(
+        await db.query(
           `UPDATE tournaments 
            SET break_start_time = NULL
            WHERE id = $1`,
@@ -153,7 +150,7 @@ export async function getTournamentView(id) {
 
   // Auto-advance when the level timer expires
   if (tournament.status === 'running' && !isBreak && timeRemaining <= 0 && tournament.level_start_time) {
-    const timeSinceStartResult = await pool.query(
+    const timeSinceStartResult = await db.query(
       `SELECT EXTRACT(EPOCH FROM (NOW() - level_start_time))::INTEGER as elapsed
        FROM tournaments WHERE id = $1`,
       [id]
@@ -162,7 +159,7 @@ export async function getTournamentView(id) {
 
     if (timeSinceStart >= structure.levelMinutes * 60) {
       if (tournament.current_level < structure.levels.length) {
-        await pool.query(
+        await db.query(
           `UPDATE tournaments 
            SET current_level = current_level + 1, 
                level_start_time = NOW(),
@@ -173,7 +170,7 @@ export async function getTournamentView(id) {
           [id]
         );
 
-        const updatedResult = await pool.query(
+        const updatedResult = await db.query(
           'SELECT * FROM tournaments WHERE id = $1',
           [id]
         );

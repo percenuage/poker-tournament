@@ -74,11 +74,11 @@ router.get('/:id', ...owner, sendView);
 
 router.patch('/:id/status', ...owner, asyncHandler(async (req, res) => {
   const status = requireOneOf(req.body.status, 'status', TOURNAMENT_STATUSES);
-  res.json(await setStatus(req.tournament, status));
+  res.json(await setStatus(req.tournament.id, status));
 }));
 
 router.patch('/:id/skip-break', ...owner, asyncHandler(async (req, res) => {
-  await skipBreak(req.tournament);
+  await skipBreak(req.tournament.id);
   res.json({ success: true });
 }));
 
