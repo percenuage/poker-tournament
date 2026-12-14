@@ -37,7 +37,7 @@ export function generateBlindStructure({
   const levels = sbs.map((sb, index) => {
     const level = index + 1;
     const bb = sb * 2;
-    // BBA : l'ante est égale à la big blind à partir du niveau choisi
+    // BBA: ante equals the big blind from bbaStartLevel on
     const ante = bbaStartLevel > 0 && level >= bbaStartLevel ? bb : 0;
     return { sb, bb, ante };
   });
@@ -45,7 +45,7 @@ export function generateBlindStructure({
   return { levels, levelMinutes, breakFrequency: breakEvery, breakMinutes };
 }
 
-// Une pause commence en entrant dans un niveau qui suit une tranche de 3 niveaux (jamais après le dernier)
+// A break starts when entering the level after each breakEvery levels (never after the last)
 export function isBreakAtLevel(level, levelCount, breakEvery) {
   return level > 1 && level <= levelCount && (level - 1) % breakEvery === 0;
 }
@@ -62,7 +62,7 @@ export function buildStructure(tournament) {
   });
 }
 
-// Temps de jeu réel : niveaux + pauses, au format HHhmm (ex: 3h30)
+// Total playtime (levels + breaks), formatted like 3h30
 export function formatPlaytime(structure) {
   const breaks = Math.floor((structure.levels.length - 1) / structure.breakFrequency);
   const totalMinutes = structure.levels.length * structure.levelMinutes + breaks * structure.breakMinutes;
