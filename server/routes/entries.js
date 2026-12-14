@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { verifyToken, verifyTournamentOwner } from '../middleware/auth.js';
 import { loadTournament } from '../middleware/loadTournament.js';
 import { asyncHandler } from '../middleware/errors.js';
-import { httpError } from '../utils/httpError.js';
+import { requireString } from '../utils/validate.js';
 import { addEntry, recave, cancelRecave, removeEntry } from '../services/entries.js';
 
 // Mounted on /api/tournaments/:id/entries
@@ -10,8 +10,7 @@ const router = Router({ mergeParams: true });
 router.use(verifyToken, verifyTournamentOwner, loadTournament);
 
 router.post('/', asyncHandler(async (req, res) => {
-  const playerName = String(req.body.player_name || '').trim();
-  if (!playerName) throw httpError(400, 'Player name is required');
+  const playerName = requireString(req.body.player_name, 'Player name', 50);
   res.json(await addEntry(req.tournament, playerName));
 }));
 

@@ -3,6 +3,8 @@ import { verifyToken, verifyTournamentOwner } from '../middleware/auth.js';
 import { loadTournament } from '../middleware/loadTournament.js';
 import { asyncHandler } from '../middleware/errors.js';
 import { httpError } from '../utils/httpError.js';
+import { requireString, requireInt, requireNumber, requireOneOf } from '../utils/validate.js';
+import { TOURNAMENT_TYPES, TOURNAMENT_STATUSES, PAYOUT_STRUCTURES, MAX_PLAYERS_LIMIT } from '../utils/parameters.js';
 import { listTournaments, createTournament, previewTournament, deleteTournament } from '../services/tournaments.js';
 import { getTournamentView } from '../services/tournamentView.js';
 import { setStatus, skipBreak, nextLevel } from '../services/timer.js';
@@ -11,16 +13,36 @@ import { buildTournamentSummary } from '../services/tournamentSummary.js';
 const router = Router();
 const owner = [verifyToken, verifyTournamentOwner];
 
+const parseMaxPlayers = (value) => requireInt(value, 'max_players', { min: 2, max: MAX_PLAYERS_LIMIT });
+
+// Blind settings are normalized (with defaults) by the service
+function validateTournament(body) {
+  const payout = body.icm_payout_structure;
+  return {
+    ...body,
+    name: requireString(body.name, 'name'),
+    max_players: parseMaxPlayers(body.max_players),
+    type: requireOneOf(body.type, 'type', TOURNAMENT_TYPES),
+    entry_price: requireNumber(body.entry_price, 'entry_price', { min: 0 }),
+    icm_payout_structure: payout == null || payout === '' ? undefined : requireOneOf(payout, 'icm_payout_structure', PAYOUT_STRUCTURES)
+  };
+}
+
 router.get('/', verifyToken, asyncHandler(async (req, res) => {
   res.json(await listTournaments(req.user.uid));
 }));
 
 router.post('/', verifyToken, asyncHandler(async (req, res) => {
-  res.json(await createTournament(req.body, req.user.uid));
+  res.json(await createTournament(validateTournament(req.body), req.user.uid));
 }));
 
+// Called while the form is being filled: entry_price may still be empty
 router.post('/preview', (req, res) => {
-  res.json(previewTournament(req.body));
+  res.json(previewTournament({
+    ...req.body,
+    max_players: parseMaxPlayers(req.body.max_players),
+    entry_price: Number(req.body.entry_price) || 0
+  }));
 });
 
 const sendView = asyncHandler(async (req, res) => {
@@ -33,7 +55,8 @@ router.get('/:id/public', sendView);
 router.get('/:id', ...owner, sendView);
 
 router.patch('/:id/status', ...owner, loadTournament, asyncHandler(async (req, res) => {
-  res.json(await setStatus(req.tournament, req.body.status));
+  const status = requireOneOf(req.body.status, 'status', TOURNAMENT_STATUSES);
+  res.json(await setStatus(req.tournament, status));
 }));
 
 router.patch('/:id/skip-break', ...owner, loadTournament, asyncHandler(async (req, res) => {

@@ -15,10 +15,15 @@ export const MAX_LEVEL_COUNT = 20;
 export const LEVEL_MINUTES_OPTIONS = [10, 15, 20, 30];
 export const BOUNTY_PKO_MULTIPLIERS = [0.5, 1, 1, 1, 1, 2, 2, 3, 5, 10];
 
+export const TOURNAMENT_TYPES = ['icm', 'ko', 'pko', 'mystery_ko'];
+export const TOURNAMENT_STATUSES = ['pending', 'running', 'paused', 'ended'];
+export const MAX_PLAYERS_LIMIT = 50;
+
 export const PAYOUT_TABLES = {
   standard: [50, 30, 20], // 50 / 30 / 20
   two_places: [60, 40]    // 60 / 40
 };
+export const PAYOUT_STRUCTURES = [...Object.keys(PAYOUT_TABLES), 'winner_takes_all'];
 
 export const CHIP_SET = {
   5: 0,
