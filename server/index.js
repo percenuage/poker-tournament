@@ -5,7 +5,7 @@ import morgan from 'morgan';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { pool } from './db/pool.js';
-import { initDB } from './db/init.js';
+import { migrate } from './db/migrate.js';
 import { errorHandler } from './middleware/errors.js';
 import tournamentsRouter from './routes/tournaments.js';
 import entriesRouter from './routes/entries.js';
@@ -41,8 +41,13 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT;
 
-initDB().then(() => {
-  app.listen(PORT, () => {
-    console.log(`Server running on port ${PORT}`);
+migrate()
+  .then(() => {
+    app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Migration failed:', err);
+    process.exit(1);
   });
-});

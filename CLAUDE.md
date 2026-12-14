@@ -25,7 +25,7 @@ Target layout, being migrated out of `index.js`: create a folder only when movin
 - `services/`: business logic and DB access (tournament state/timer, payouts, blinds, stack); no dependency on `req`/`res`.
 - `utils/`: pure functions and constants (`parameters.js`, chip calculations, bounty, summary).
 - `middleware/`: auth, tournament loading, centralized error handling.
-- `db/`: pool, transaction helper, schema and numbered SQL migrations.
+- `db/`: pool, transaction helpers, `migrate.js` and numbered SQL migrations in `db/migrations/` (never edit an applied file: add `00N_*.sql`).
 - No new npm dependencies; keep files under ~300 lines.
 
 # Response Rules (Token Economy)
