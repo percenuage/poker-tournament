@@ -7,13 +7,9 @@ import {
   updateTournamentStatus,
   advanceLevel,
   skipBreak,
-  formatCurrency,
-  formatNumber,
-  formatTime,
   exportTournamentSummary
 } from '../utils/api';
 import { trackTournamentStarted, trackTournamentEnded } from '../utils/analytics';
-import BlindLevel from '../components/BlindLevel';
 import Leaderboard from '../components/Leaderboard';
 import { useLanguage } from '../contexts/LanguageContext';
 import LanguageSwitcher from '../components/LanguageSwitcher';
@@ -22,6 +18,9 @@ import BlindStructure from '../components/BlindStructure';
 import TournamentInfo from '../components/TournamentInfo';
 import KnockoutHistory from '../components/KnockoutHistory';
 import PlayersList from '../components/PlayersList';
+import GameStatusCard from '../components/GameStatusCard';
+import GameControls from '../components/GameControls';
+import GameStats from '../components/GameStats';
 
 
 const STATUS_COLORS = {
@@ -168,6 +167,14 @@ export default function GameManagement() {
     }
   };
 
+  const handleExport = async () => {
+    try {
+      await exportTournamentSummary(id, token);
+    } catch (err) {
+      alert(t('game.exportFailed') + err.message);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-casino-dark to-casino-black flex items-center justify-center">
@@ -189,14 +196,6 @@ export default function GameManagement() {
   }
 
   const { stats, entries = [], knockouts = [] } = tournament;
-
-  // Pause : le terme apparaît dans le bloc des blinds courantes ; le bloc suivant montre le niveau d'après la pause
-  const breakFrequency = tournament.blindStructure?.breakFrequency;
-  const levelsCount = tournament.blindStructure?.levels?.length || 0;
-  const isLive = tournament.status === 'running' || tournament.status === 'paused';
-  const breakNow = !!stats?.isBreak;
-  const breakNext = isLive && !breakNow && !!breakFrequency && tournament.current_level % breakFrequency === 0 && tournament.current_level < levelsCount;
-  const nextBlindShown = breakNow ? stats?.currentBlind : stats?.nextBlind;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-casino-dark to-casino-black">
@@ -262,151 +261,23 @@ export default function GameManagement() {
 
           {/* Main Controls Column */}
           <div className="md:col-span-2 space-y-2 md:order-2 order-1">
-            {/* Tournament Status Card */}
-            <div className="card p-6">
-              <div className="grid md:grid-cols-2 gap-6">
-                {/* Current Blinds */}
-                <div>
-                  <h3 className="text-sm uppercase tracking-wider text-gray-500 mb-3">{t('common.currentBlinds')}</h3>
-                  <div className="text-xs uppercase tracking-wider text-gray-600 mb-2">
-                    {t('common.level', { n: tournament.current_level })}
-                  </div>
-                  {breakNow ? (
-                    <div className="font-display text-4xl font-bold gold-text py-4">{t('form.breakLabel')}</div>
-                  ) : (
-                    <BlindLevel level={stats?.currentBlind} size="large" />
-                  )}
+            <GameStatusCard
+              tournament={tournament}
+              timeRemaining={tournament.status === 'running' ? localTimeRemaining : (stats?.timeRemaining || 0)}
+            >
+              <GameControls
+                status={tournament.status}
+                isBreak={!!stats?.isBreak}
+                canStart={entries.length >= 2}
+                disabled={actionLoading}
+                onStatusChange={handleStatusChange}
+                onNextLevel={handleNextLevel}
+                onSkipBreak={handleSkipBreak}
+                onExport={handleExport}
+              />
+            </GameStatusCard>
 
-                  {nextBlindShown && (
-                    <div className="mt-4 pt-4 border-t border-white/5">
-                      <div className="text-xs uppercase tracking-wider text-gray-600 mb-1">
-                        {t('common.nextLevel')}
-                      </div>
-                      {breakNext ? (
-                        <div className="font-display text-2xl font-bold text-gray-300 uppercase tracking-widest">{t('form.breakLabel')}</div>
-                      ) : (
-                        <BlindLevel level={nextBlindShown} size="normal" />
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Timer & Stats */}
-                <div>
-                  <h3 className="text-sm uppercase tracking-wider text-gray-500 mb-3">{t('game.levelTimer')}</h3>
-                  <div className="timer-display text-5xl font-bold text-gold-400">
-                    {formatTime(tournament?.status === 'running' ? localTimeRemaining : (stats?.timeRemaining || 0))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Control Buttons */}
-              <div className="flex flex-wrap gap-3 mt-6 pt-6 border-t border-white/5">
-                {tournament.status === 'pending' && (
-                  <button
-                    onClick={() => handleStatusChange('running')}
-                    disabled={actionLoading || entries.length < 2}
-                    className="btn btn-success"
-                  >
-                    {t('game.start')}
-                  </button>
-                )}
-
-                {tournament.status === 'running' && (
-                  <>
-                    <button
-                      onClick={() => handleStatusChange('paused')}
-                      disabled={actionLoading}
-                      className="btn btn-outline"
-                    >
-                      {t('game.pause')}
-                    </button>
-                    {stats?.isBreak ? (
-                      <button
-                        onClick={handleSkipBreak}
-                        disabled={actionLoading}
-                        className="btn btn-gold"
-                      >
-                        {t('game.skipBreak')}
-                      </button>
-                    ) : (
-                      <button
-                        onClick={handleNextLevel}
-                        disabled={actionLoading}
-                        className="btn btn-gold"
-                      >
-                        {t('game.nextLevelBtn')}
-                      </button>
-                    )}
-                  </>
-                )}
-
-                {tournament.status === 'paused' && (
-                  <button
-                    onClick={() => handleStatusChange('running')}
-                    disabled={actionLoading}
-                    className="btn btn-success"
-                  >
-                    {t('game.resume')}
-                  </button>
-                )}
-
-                {(tournament.status === 'running' || tournament.status === 'paused') && (
-                  <button
-                    onClick={() => handleStatusChange('ended')}
-                    disabled={actionLoading}
-                    className="btn btn-danger ml-auto"
-                  >
-                    {t('game.end')}
-                  </button>
-                )}
-
-                {tournament.status === 'ended' && (
-                  <button
-                    onClick={async () => {
-                      try {
-                        await exportTournamentSummary(id, token);
-                      } catch (err) {
-                        alert(t('game.exportFailed') + err.message);
-                      }
-                    }}
-                    className="btn btn-outline ml-auto"
-                  >
-                    {t('game.export')}
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* Stats Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              <div className="card p-4 text-center">
-                <div className="text-xs uppercase tracking-wider text-gray-500">{t('game.activeTotal')}</div>
-                <div className="text-2xl font-mono mt-1">
-                  <span className="text-emerald-400">{stats?.activeEntries || 0}</span>
-                  <span className="text-gray-600"> / </span>
-                  <span className="text-white">{stats?.totalEntries || 0}</span>
-                </div>
-              </div>
-              <div className="card p-4 text-center">
-                <div className="text-xs uppercase tracking-wider text-gray-500">{t('common.prizePool')}</div>
-                <div className="text-2xl font-mono text-gold-400 mt-1">
-                  {formatCurrency(stats?.totalPrizePool || 0)}
-                </div>
-              </div>
-              <div className="card p-4 text-center">
-                <div className="text-xs uppercase tracking-wider text-gray-500">{t('common.avgStack')}</div>
-                <div className="text-2xl font-mono text-white mt-1">
-                  {formatNumber(stats?.averageStack || tournament.starting_stack)}
-                </div>
-              </div>
-              <div className="card p-4 text-center">
-                <div className="text-xs uppercase tracking-wider text-gray-500">{t('common.startingStack')}</div>
-                <div className="text-2xl font-mono text-gray-400 mt-1">
-                  {formatNumber(tournament.starting_stack)}
-                </div>
-              </div>
-            </div>
+            <GameStats stats={stats} startingStack={tournament.starting_stack} />
 
             {/* Players Table */}
             <PlayersList
