@@ -1,23 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeftIcon, ArrowPathIcon, ArrowUturnLeftIcon, TrashIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon } from '@heroicons/react/24/outline';
 import { useAuth } from '../contexts/AuthContext';
 import { useTournament } from '../hooks/useTournament';
 import {
   updateTournamentStatus,
   advanceLevel,
   skipBreak,
-  addEntry,
-  deleteEntry,
-  recaveEntry,
-  cancelRecave,
-  recordKnockout,
   formatCurrency,
   formatNumber,
   formatTime,
   exportTournamentSummary
 } from '../utils/api';
-import { trackTournamentStarted, trackTournamentEnded, trackPlayerEntryAdded, trackKnockoutRecorded } from '../utils/analytics';
+import { trackTournamentStarted, trackTournamentEnded } from '../utils/analytics';
 import BlindLevel from '../components/BlindLevel';
 import Leaderboard from '../components/Leaderboard';
 import { useLanguage } from '../contexts/LanguageContext';
@@ -26,7 +21,7 @@ import BadgeStatus from '../components/BadgeStatus';
 import BlindStructure from '../components/BlindStructure';
 import TournamentInfo from '../components/TournamentInfo';
 import KnockoutHistory from '../components/KnockoutHistory';
-import KnockoutAction from '../components/KnockoutAction';
+import PlayersList from '../components/PlayersList';
 
 
 const STATUS_COLORS = {
@@ -42,10 +37,6 @@ export default function GameManagement() {
   const { t } = useLanguage();
   const { tournament, loading, error, refresh } = useTournament(id, 1000, token);
 
-  const [newPlayerName, setNewPlayerName] = useState('');
-  const [showKOModal, setShowKOModal] = useState(false);
-  const [koEliminator, setKoEliminator] = useState('');
-  const [koEliminated, setKoEliminated] = useState('');
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState(null);
 
@@ -88,20 +79,6 @@ export default function GameManagement() {
       setActionLoading(false);
     }
   }, [id, token, refresh]);
-
-  const handleCancelRecave = async (entry) => {
-    if (!window.confirm(t('game.confirmCancelRecave', { name: entry.player_name }))) return;
-
-    setActionLoading(true);
-    try {
-      await cancelRecave(id, entry.id, token);
-      refresh();
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
 
   // Initialize timer when level changes, status changes, or break state changes
   useEffect(() => {
@@ -191,78 +168,6 @@ export default function GameManagement() {
     }
   };
 
-  const handleAddEntry = async (e) => {
-    e.preventDefault();
-    if (!newPlayerName.trim()) return;
-
-    setActionLoading(true);
-    try {
-      await addEntry(id, newPlayerName.trim(), token);
-      setNewPlayerName('');
-      trackPlayerEntryAdded(id);
-      refresh();
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // AJOUT : re-caver un joueur éliminé (nouvelle entrée avec les données de base)
-  const handleRecave = async (entry) => {
-    setActionLoading(true);
-    try {
-      await recaveEntry(id, entry.id, token);
-      trackPlayerEntryAdded(id);
-      refresh();
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  // AJOUT : supprimer un joueur de la liste
-  const handleDeleteEntry = async (entry) => {
-    if (!window.confirm(t('game.confirmRemove', { name: entry.player_name }))) return;
-
-    setActionLoading(true);
-    try {
-      await deleteEntry(id, entry.id, token);
-      refresh();
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleRecordKO = async () => {
-    if (!koEliminator || !koEliminated) return;
-
-    setActionLoading(true);
-    try {
-      const result = await recordKnockout(id, koEliminator, koEliminated, token);
-      setShowKOModal(false);
-      setKoEliminator('');
-      setKoEliminated('');
-      trackKnockoutRecorded(id);
-      refresh();
-
-      if (result.bountyAmount > 0) {
-        if (tournament.type === 'pko' && result.immediateReward !== undefined) {
-          alert(`${t('game.bountyCollected', { amount: formatCurrency(result.immediateReward) })}\n${t('game.bountyIncreased', { amount: formatCurrency(result.bountyIncrease || 0) })}`);
-        } else {
-          alert(t('game.bountyCollected', { amount: formatCurrency(result.bountyAmount) }));
-        }
-      }
-    } catch (err) {
-      setActionError(err.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-casino-dark to-casino-black flex items-center justify-center">
@@ -292,28 +197,6 @@ export default function GameManagement() {
   const breakNow = !!stats?.isBreak;
   const breakNext = isLive && !breakNow && !!breakFrequency && tournament.current_level % breakFrequency === 0 && tournament.current_level < levelsCount;
   const nextBlindShown = breakNow ? stats?.currentBlind : stats?.nextBlind;
-  const activeEntries = entries.filter(e => !e.is_eliminated);
-  const isKO = tournament.type === 'ko' || tournament.type === 'mystery_ko' || tournament.type === 'pko';
-
-  // AJOUT : limites joueurs / recaves
-  const normalizeName = (name) => (name || '').trim().toLowerCase();
-  const maxPlayers = tournament.max_players;
-  const maxRecave = tournament.max_recave ?? 0;
-  const playersCount = entries.length;
-  const recavesUsed = entries.reduce((sum, e) => sum + (e.recave_count || 0), 0);
-  const recavesLeft = Math.max(0, maxRecave - recavesUsed);
-  const isFull = playersCount >= maxPlayers;
-  const isEnded = tournament.status === 'ended';
-
-  // Dernière entrée de chaque joueur (seule celle-ci peut être re-cavée ou supprimée)
-  const lastEntryByPlayer = {};
-  entries.forEach(e => {
-    const key = normalizeName(e.player_name);
-    lastEntryByPlayer[key] = Math.max(lastEntryByPlayer[key] || 0, e.entry_number);
-  });
-
-  // Entrées qui ont une élimination (tueur ou victime) : suppression impossible
-  const entryIdsWithKO = new Set(knockouts.flatMap(k => [k.eliminator_entry_id, k.eliminated_entry_id]));
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-casino-dark to-casino-black">
@@ -522,137 +405,12 @@ export default function GameManagement() {
             </div>
 
             {/* Players Table */}
-            <div className="card overflow-hidden">
-              <div className="p-4 border-b border-white/5 flex items-center justify-between gap-3 flex-wrap">
-                <div>
-                  <h3 className="font-display text-lg text-white">
-                    {t('common.players')} ({playersCount} / {maxPlayers})
-                  </h3>
-                  {maxRecave > 0 && (
-                    <div className="text-xs text-gray-500 mt-0.5">
-                      {t('game.recavesLeft', { left: recavesLeft, max: maxRecave })}
-                    </div>
-                  )}
-                </div>
-
-                {/* Add Entry Form */}
-                {!isEnded && (
-                  <form onSubmit={handleAddEntry} className="flex gap-2">
-                    <input
-                      type="text"
-                      value={newPlayerName}
-                      onChange={(e) => setNewPlayerName(e.target.value)}
-                      placeholder={isFull ? t('game.maxPlayersReached') : t('game.playerName')}
-                      disabled={isFull}
-                      className="input py-2 px-3 w-40"
-                    />
-                    <button
-                      type="submit"
-                      disabled={actionLoading || isFull || !newPlayerName.trim()}
-                      className="btn btn-gold py-2"
-                    >
-                      {t('game.addEntry')}
-                    </button>
-                  </form>
-                )}
-              </div>
-
-              <div className="divide-y divide-white/5 max-h-80 overflow-y-auto">
-                {entries.length === 0 ? (
-                  <div className="p-8 text-center text-gray-500">
-                    {t('game.noEntries')}
-                  </div>
-                ) : (
-                  entries.map((entry, idx) => {
-                    const isLastEntry = entry.entry_number === lastEntryByPlayer[normalizeName(entry.player_name)];
-                    const canRecave = !isEnded && entry.is_eliminated && recavesUsed < maxRecave;
-                    const canDelete = !isEnded && isLastEntry && !entryIdsWithKO.has(entry.id);
-                    const canCancelRecave = !isEnded
-                      && entry.recave_count > 0
-                      && !entry.is_eliminated
-                      && !!entry.last_recave_at
-                      && !knockouts.some(k =>
-                        (k.eliminator_entry_id === entry.id || k.eliminated_entry_id === entry.id)
-                        && new Date(k.created_at) > new Date(entry.last_recave_at)
-                      );
-
-                    return (
-                      <div key={entry.id} className="p-3 flex items-center justify-between">
-                        {/* L'opacité ne s'applique qu'au nom, pas aux boutons d'action */}
-                        <div className={`flex items-center gap-3 ${entry.is_eliminated ? 'opacity-50' : ''}`}>
-                          <span className="text-gray-600 text-sm w-6">{idx + 1}</span>
-                          <span className={entry.is_eliminated ? 'line-through text-gray-500' : 'text-white'}>
-                            {entry.player_name}
-                          </span>
-                          {entry.recave_count >= 1 && (
-                            <span
-                              className="text-xs px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded"
-                              title={t('game.recaveTag', { n: entry.recave_count })}
-                            >
-                                #{entry.recave_count}
-                              </span>
-                          )}
-                          {entry.entry_number > 1 && (
-                            <span className="text-xs px-2 py-0.5 bg-amber-600/30 text-amber-400 rounded">
-                              {t('leaderboard.reentry', { n: entry.entry_number })}
-                            </span>
-                          )}
-                          {entry.is_eliminated && (
-                            <span className="text-xs px-2 py-0.5 bg-red-600/30 text-red-400 rounded">
-                              {t('game.eliminated')}
-                            </span>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {isKO && entry.bounty_collected > 0 && (
-                            <span className="text-emerald-400 text-sm">
-                              +{formatCurrency(parseFloat(entry.bounty_collected))}
-                            </span>
-                          )}
-                          {canRecave && (
-                            <button
-                              type="button"
-                              onClick={() => handleRecave(entry)}
-                              disabled={actionLoading}
-                              title={t('game.recave')}
-                              aria-label={t('game.recave')}
-                              className="p-1.5 rounded text-amber-400 hover:bg-amber-500/10 disabled:opacity-40"
-                            >
-                              <ArrowPathIcon className="w-4 h-4" />
-                            </button>
-                          )}
-                          {canDelete && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteEntry(entry)}
-                              disabled={actionLoading}
-                              title={t('game.removePlayer')}
-                              aria-label={t('game.removePlayer')}
-                              className="p-1.5 rounded text-red-400 hover:bg-red-500/10 disabled:opacity-40"
-                            >
-                              <TrashIcon className="w-4 h-4" />
-                            </button>
-                          )}
-                          {canCancelRecave && (
-                            <button
-                              type="button"
-                              onClick={() => handleCancelRecave(entry)}
-                              disabled={actionLoading}
-                              title={t('game.cancelRecave')}
-                              aria-label={t('game.cancelRecave')}
-                              className="p-1.5 rounded text-gray-400 hover:bg-white/10 disabled:opacity-40"
-                            >
-                              <ArrowUturnLeftIcon className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
+            <PlayersList
+              tournament={tournament}
+              token={token}
+              onChange={refresh}
+              onError={setActionError}
+            />
           </div>
 
           <div className="md:col-span-1 order-3 flex flex-col gap-2">
@@ -662,8 +420,6 @@ export default function GameManagement() {
               tournamentType={tournament.type}
             />
 
-            <KnockoutAction tournamentStatus={tournament.status} activeEntries={activeEntries} onClick={() => setShowKOModal(true)} />
-
             <KnockoutHistory knockouts={knockouts} tournamentType={tournament.type}/>
 
             <TournamentInfo tournament={tournament} />
@@ -671,76 +427,6 @@ export default function GameManagement() {
         </div>
       </main>
 
-      {/* KO Modal */}
-      {showKOModal && (
-        <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="card max-w-md w-full p-6">
-            <h2 className="font-display text-2xl gold-text mb-6">{t('game.recordKOTitle')}</h2>
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">
-                  {t('game.winner')}
-                </label>
-                <select
-                  value={koEliminator}
-                  onChange={(e) => setKoEliminator(e.target.value)}
-                  className="select"
-                >
-                  <option value="">{t('game.selectPlayer')}</option>
-                  {activeEntries
-                    .filter(e => e.id.toString() !== koEliminated)
-                    .map(entry => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.player_name} {entry.entry_number > 1 ? `(#${entry.entry_number})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-400 mb-2">
-                  {t('game.eliminatedPlayer')}
-                </label>
-                <select
-                  value={koEliminated}
-                  onChange={(e) => setKoEliminated(e.target.value)}
-                  className="select"
-                >
-                  <option value="">{t('game.selectPlayer')}</option>
-                  {activeEntries
-                    .filter(e => e.id.toString() !== koEliminator)
-                    .map(entry => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.player_name} {entry.entry_number > 1 ? `(#${entry.entry_number})` : ''}
-                      </option>
-                    ))}
-                </select>
-              </div>
-            </div>
-
-            <div className="flex gap-4 mt-6">
-              <button
-                onClick={() => {
-                  setShowKOModal(false);
-                  setKoEliminator('');
-                  setKoEliminated('');
-                }}
-                className="btn btn-outline flex-1"
-              >
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={handleRecordKO}
-                disabled={actionLoading || !koEliminator || !koEliminated}
-                className="btn btn-gold flex-1"
-              >
-                {t('game.confirmKO')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

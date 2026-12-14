@@ -96,7 +96,11 @@ export function buildSummaryText({ tournament, leaderboard, knockouts, totalPriz
 
   // Éliminations
   if (knockouts.length > 0) {
-    const pairs = knockouts.map(ko => `${ko.eliminator_name || '?'} ➜ ${ko.eliminated_name || '?'}`);
+    const pairs = knockouts.map(ko =>
+      ko.eliminator_name
+        ? `${ko.eliminator_name} ➜ ${ko.eliminated_name || '?'}`
+        : `✖ ${ko.eliminated_name || '?'}`
+    );
     const pairWidth = Math.max(...pairs.map(s => s.length));
     const numWidth = String(knockouts.length).length;
 

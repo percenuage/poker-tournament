@@ -1541,13 +1541,24 @@ app.post('/api/tournaments/:id/knockouts', verifyToken, verifyTournamentOwner, a
       'SELECT * FROM tournaments WHERE id = $1',
       [id]
     );
-
+    if (tournamentResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Tournament not found' });
+    }
     const tournament = tournamentResult.rows[0];
+    const isICM = tournament.type === 'icm';
+
+    // En KO / PKO / Mystery KO, l'éliminateur est obligatoire. En ICM, le joueur est simplement éliminé.
+    if (!isICM && !eliminator_entry_id) {
+      return res.status(400).json({ error: 'Eliminator is required' });
+    }
+    if (eliminator_entry_id && String(eliminator_entry_id) === String(eliminated_entry_id)) {
+      return res.status(400).json({ error: 'A player cannot eliminate himself' });
+    }
 
     // Get eliminated entry to check current bounty (for PKO mode)
     const eliminatedEntryResult = await pool.query(
-      'SELECT * FROM entries WHERE id = $1',
-      [eliminated_entry_id]
+      'SELECT * FROM entries WHERE id = $1 AND tournament_id = $2',
+      [eliminated_entry_id, id]
     );
 
     if (eliminatedEntryResult.rows.length === 0) {
@@ -1555,6 +1566,9 @@ app.post('/api/tournaments/:id/knockouts', verifyToken, verifyTournamentOwner, a
     }
 
     const eliminatedEntry = eliminatedEntryResult.rows[0];
+    if (eliminatedEntry.is_eliminated) {
+      return res.status(400).json({ error: 'Player is already eliminated' });
+    }
     const entryPrice = parseFloat(tournament.entry_price);
 
     let bountyAmount = 0;
@@ -1601,10 +1615,10 @@ app.post('/api/tournaments/:id/knockouts', verifyToken, verifyTournamentOwner, a
       );
     } else {
       // Standard KO or Mystery KO mode
-      bountyAmount = calculateBountyAmount(entryPrice, tournament.type);
+      bountyAmount = isICM ? 0 : calculateBountyAmount(entryPrice, tournament.type);
 
       // Update bounty collected for eliminator
-      if (bountyAmount > 0) {
+      if (bountyAmount > 0 && eliminator_entry_id) {
         await pool.query(
           'UPDATE entries SET bounty_collected = bounty_collected + $1 WHERE id = $2',
           [bountyAmount, eliminator_entry_id]

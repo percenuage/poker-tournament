@@ -21,9 +21,18 @@ export default function KnockoutHistory({ tournamentType, knockouts }) {
 
           return (
             <div key={ko.id} className="p-2 bg-casino-black/50 rounded text-sm">
-              <span className="text-emerald-400">{ko.eliminator_name}</span>
-              <span className="text-gray-500"> {t('game.eliminatedVerb')} </span>
-              <span className="text-red-400">{ko.eliminated_name}</span>
+              {ko.eliminator_name ? (
+                <>
+                  <span className="text-emerald-400">{ko.eliminator_name}</span>
+                  <span className="text-gray-500"> {t('game.eliminatedVerb')} </span>
+                  <span className="text-red-400">{ko.eliminated_name}</span>
+                </>
+              ) : (
+                <>
+                  <span className="text-red-400">{ko.eliminated_name}</span>
+                  <span className="text-gray-500 lowercase"> {t('game.eliminated')}</span>
+                </>
+              )}
               {bountyAmount > 0 && (
                 <div className="mt-1 flex flex-col gap-0.5">
                   {isPKO ? (

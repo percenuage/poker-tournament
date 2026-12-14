@@ -2,7 +2,7 @@ import React from 'react';
 import { formatCurrency } from '../utils/api';
 import { useLanguage } from '../contexts/LanguageContext';
 
-export default function KnockoutHistory({ tournamentStatus, activeEntries, onClick }) {
+export default function KnockoutAction({ tournamentStatus, activeEntries, onClick }) {
   const {t} = useLanguage();
 
   if (tournamentStatus === 'ended' || tournamentStatus === 'pending') {

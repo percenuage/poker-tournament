@@ -182,6 +182,10 @@ export default {
   'game.confirmKO': 'Confirm KO',
   'game.bountyCollected': 'Bounty collected: {amount}',
   'game.bountyIncreased': 'Bounty increased by: {amount}',
+  'game.eliminate': 'Eliminate',
+  'game.eliminateTitle': 'Eliminate {name}',
+  'game.eliminatedBy': 'Eliminated by',
+  'game.confirmEliminate': 'Eliminate {name}?',
 
   'display.loading': 'Loading Tournament...',
   'display.waiting': '⏳ Waiting to Start',

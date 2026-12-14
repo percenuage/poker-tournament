@@ -182,6 +182,10 @@ export default {
   'game.confirmKO': 'Confirmer le KO',
   'game.bountyCollected': 'Prime récupérée : {amount}',
   'game.bountyIncreased': 'Prime augmentée de : {amount}',
+  'game.eliminate': 'Éliminer',
+  'game.eliminateTitle': 'Éliminer {name}',
+  'game.eliminatedBy': 'Éliminé par',
+  'game.confirmEliminate': 'Éliminer {name} ?',
 
   'display.loading': 'Chargement du tournoi...',
   'display.waiting': '⏳ En attente du départ',
